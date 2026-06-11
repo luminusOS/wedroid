@@ -1,0 +1,22 @@
+[
+  {
+    "id": "blissos-16-x86_64",
+    "name": "Bliss OS 16 (Android 13)",
+    "android_version": "13",
+    "arch": "x86_64",
+    "url": "https://example.invalid/blissos-16.qcow2",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "size_bytes": 0,
+    "arm_translation": "libndk"
+  },
+  {
+    "id": "blissos-15-x86_64",
+    "name": "Bliss OS 15 (Android 12L)",
+    "android_version": "12L",
+    "arch": "x86_64",
+    "url": "https://example.invalid/blissos-15.qcow2",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "size_bytes": 0,
+    "arm_translation": "libhoudini"
+  }
+]

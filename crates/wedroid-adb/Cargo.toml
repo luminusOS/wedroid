@@ -1,0 +1,12 @@
+[package]
+name = "wedroid-adb"
+description = "Cliente ADB assíncrono: instalação de APKs, pacote em foco, shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+tracing.workspace = true
+tokio.workspace = true

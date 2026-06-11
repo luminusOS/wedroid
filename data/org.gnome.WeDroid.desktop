@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=WeDroid
+GenericName=Emulador Android
+Comment=Jogue jogos de Android no GNOME com aceleração KVM
+Exec=wedroid
+Icon=org.gnome.WeDroid
+Terminal=false
+Type=Application
+Categories=Game;Emulator;GTK;GNOME;
+Keywords=android;emulador;emulator;jogos;games;apk;
+StartupNotify=true

@@ -1,0 +1,47 @@
+{
+  "id": "org.gnome.WeDroid",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "49",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "wedroid",
+  "finish-args": [
+    "--device=kvm",
+    "--device=dri",
+    "--socket=wayland",
+    "--socket=pulseaudio",
+    "--share=network",
+    "--filesystem=xdg-data/wedroid:create"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": { "CARGO_HOME": "/run/build/wedroid/cargo" }
+  },
+  "modules": [
+    {
+      "name": "qemu",
+      "comment": "QEMU próprio com virtio-gpu-rutabaga (gfxstream), estratégia GNOME Boxes. Fontes/flags entram na Fase 4.",
+      "buildsystem": "simple",
+      "build-commands": ["true"],
+      "sources": []
+    },
+    {
+      "name": "libmks",
+      "comment": "Widget de display D-Bus do QEMU com DMA-BUF. Adicionar tarball oficial na Fase 0/4.",
+      "buildsystem": "meson",
+      "sources": []
+    },
+    {
+      "name": "wedroid",
+      "buildsystem": "simple",
+      "build-commands": [
+        "cargo build --release --offline",
+        "install -Dm755 target/release/wedroid /app/bin/wedroid",
+        "install -Dm644 data/org.gnome.WeDroid.desktop /app/share/applications/org.gnome.WeDroid.desktop",
+        "install -Dm644 data/org.gnome.WeDroid.metainfo.xml /app/share/metainfo/org.gnome.WeDroid.metainfo.xml",
+        "install -Dm644 data/icons/org.gnome.WeDroid.svg /app/share/icons/hicolor/scalable/apps/org.gnome.WeDroid.svg"
+      ],
+      "sources": [{ "type": "dir", "path": ".." }]
+    }
+  ]
+}

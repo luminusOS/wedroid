@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wedroid-app",
+    "crates/wedroid-vm",
+    "crates/wedroid-input",
+    "crates/wedroid-adb",
+    "crates/wedroid-images",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["Leandro Rodrigues <leandromqrs@hotmail.com>"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "io-util", "net", "time", "fs"] }
+dirs = "6"
+
+[profile.release]
+lto = "thin"
+strip = true
