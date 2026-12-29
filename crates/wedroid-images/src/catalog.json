@@ -1,1 +1,19 @@
-[]
+[
+  {
+    "id": "googlebook-x86_64-q35",
+    "name": "Googlebook Android 17",
+    "android_version": "Android 17",
+    "arch": "x86_64",
+    "kind": "package",
+    "url": "https://github.com/luminusOS/wedroid-images/releases/download/x86_64-qcow2/googlebook-x86_64-q35.tar.gz.part-00",
+    "parts": [
+      "https://github.com/luminusOS/wedroid-images/releases/download/x86_64-qcow2/googlebook-x86_64-q35.tar.gz.part-00",
+      "https://github.com/luminusOS/wedroid-images/releases/download/x86_64-qcow2/googlebook-x86_64-q35.tar.gz.part-01",
+      "https://github.com/luminusOS/wedroid-images/releases/download/x86_64-qcow2/googlebook-x86_64-q35.tar.gz.part-02",
+      "https://github.com/luminusOS/wedroid-images/releases/download/x86_64-qcow2/googlebook-x86_64-q35.tar.gz.part-03",
+      "https://github.com/luminusOS/wedroid-images/releases/download/x86_64-qcow2/googlebook-x86_64-q35.tar.gz.part-04"
+    ],
+    "sha256": "eed01b82d20432b3bc64486c648bc6f82dda1608eaee2a2a243494a554e9da7f",
+    "size_bytes": 8367407310
+  }
+]

@@ -92,9 +92,14 @@ keeping the VM running; select the running image and choose **Show Game** to
 return to its display. WeDroid keeps the game view open if ADB cannot confirm
 Android startup within two minutes.
 
-The built-in catalog is currently empty while a redistributable x86_64 image
-that completes Android boot with Verified Boot enabled is pending. The
-[`wedroid-images`](https://github.com/leandromqrs/wedroid-images) repository
+The built-in catalog offers **Googlebook Android 17** (`googlebook-x86_64-q35`,
+package build 17068098), published in the
+[`wedroid-images` `x86_64-qcow2` release](https://github.com/luminusOS/wedroid-images/releases/tag/x86_64-qcow2).
+It uses a compatibility vendor overlay with software KeyMint, nonsecure
+Gatekeeper, Cuttlefish composer and VM boot-control service plus guest Mesa
+VirGL/Venus drivers. The modified `vendor_a` is not dm-verity verified; the
+other verified partitions keep Android Verified Boot enabled. The
+[`wedroid-images`](https://github.com/luminusOS/wedroid-images) repository
 contains the packaging recipes, release workflow and package format details.
 
 ### Use VirGL and Venus
@@ -114,7 +119,7 @@ keeps KVM enabled.
 - [x] Relm4 image picker with split-part downloads, verified extraction and auto configuration
 - [x] Generated `mks-sys` bindings plus a minimal safe `mks` wrapper
 - [x] Embedded `MksDisplay` game view with QEMU D-Bus session hookup
-- [ ] WeDroid-ready image release from `wedroid-images`
+- [x] WeDroid-ready Googlebook Android 17 image release from `wedroid-images`
 - [ ] Visual mapping editor and Wayland pointer capture
 
 Each VM runs a private D-Bus instance. QEMU owns `org.qemu` on that bus so
