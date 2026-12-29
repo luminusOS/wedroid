@@ -27,8 +27,8 @@
   </g>
   <rect x="58" y="47" width="34" height="34" rx="7" fill="#fff" fill-opacity="0.08"/>
   <path d="M80 56 l-9 8 9 8" stroke="#f6f5f4" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="560" y="60" font-size="14" font-weight="700" fill="#f6f5f4" text-anchor="middle">Editor de mapeamento</text>
-  <text x="560" y="77" font-size="11.5" fill="#9a9996" text-anchor="middle">Arena Nova · Perfil “FPS padrão”</text>
+  <text x="560" y="60" font-size="14" font-weight="700" fill="#f6f5f4" text-anchor="middle">Mapping editor</text>
+  <text x="560" y="77" font-size="11.5" fill="#9a9996" text-anchor="middle">Arena Nova · “Default FPS” profile</text>
 
   <rect x="976" y="49" width="72" height="30" rx="15" fill="#fff" fill-opacity="0.08"/>
   <text x="1012" y="69" font-size="13" fill="#f6f5f4" text-anchor="middle">Testar</text>
@@ -37,7 +37,7 @@
   <circle cx="1162" cy="64" r="12" fill="#fff" fill-opacity="0.10"/>
   <path d="M1157.5 59.5 l9 9 M1166.5 59.5 l-9 9" stroke="#f6f5f4" stroke-width="1.7" stroke-linecap="round"/>
 
-  <!-- ===== Tela do jogo (escurecida) com grade ===== -->
+  <!-- ===== Game screen (dimmed) with grid ===== -->
   <g clip-path="url(#winclip4)">
     <g clip-path="url(#canvas4)">
       <rect x="40" y="88" width="858" height="692" fill="url(#sky4)"/>
@@ -60,23 +60,23 @@
         <circle cx="218" cy="656" r="16" fill="#000" fill-opacity="0.6" stroke="#fff" stroke-opacity="0.4"/><text x="218" y="661">S</text>
         <circle cx="274" cy="600" r="16" fill="#000" fill-opacity="0.6" stroke="#fff" stroke-opacity="0.4"/><text x="274" y="605">D</text>
       </g>
-      <!-- alças de seleção -->
+      <!-- selection handles -->
       <g fill="#3584e4" stroke="#ffffff" stroke-width="1.4">
         <rect x="127" y="509" width="9" height="9"/><rect x="300" y="509" width="9" height="9"/>
         <rect x="127" y="682" width="9" height="9"/><rect x="300" y="682" width="9" height="9"/>
       </g>
       <text x="218" y="712" font-size="11.5" fill="#deddda" text-anchor="middle">Joystick virtual · raio 16%</text>
 
-      <!-- Vínculos de toque -->
+      <!-- Touch bindings -->
       <g font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle">
         <rect x="676" y="586" width="92" height="34" rx="17" fill="#000" fill-opacity="0.6" stroke="#fff" stroke-opacity="0.4"/>
-        <text x="722" y="608">Espaço</text>
+        <text x="722" y="608">Space</text>
         <circle cx="812" cy="544" r="19" fill="#000" fill-opacity="0.6" stroke="#fff" stroke-opacity="0.4"/><text x="812" y="549">R</text>
         <circle cx="636" cy="500" r="19" fill="#000" fill-opacity="0.6" stroke="#fff" stroke-opacity="0.4"/><text x="636" y="505">F</text>
         <circle cx="790" cy="452" r="24" fill="#000" fill-opacity="0.6" stroke="#ed333b" stroke-width="2"/><text x="790" y="457">M1</text>
       </g>
 
-      <!-- Vínculo recém-criado, aguardando tecla -->
+      <!-- Newly created binding, waiting for key -->
       <circle cx="556" cy="316" r="21" fill="#3584e4" fill-opacity="0.25" stroke="#3584e4" stroke-width="2" stroke-dasharray="5 4"/>
       <text x="556" y="321" font-size="13" font-weight="700" fill="#78aeed" text-anchor="middle">?</text>
 
@@ -86,8 +86,8 @@
         <path d="M546 286 l10 12 10 -12 z" fill="#36363a"/>
       </g>
       <text x="556" y="230" font-size="13" font-weight="700" fill="#f6f5f4" text-anchor="middle">Pressione uma tecla…</text>
-      <text x="556" y="250" font-size="11.5" fill="#9a9996" text-anchor="middle">ou um botão do mouse/controle</text>
-      <text x="556" y="272" font-size="11.5" fill="#78aeed" text-anchor="middle">Esc para cancelar</text>
+      <text x="556" y="250" font-size="11.5" fill="#9a9996" text-anchor="middle">or a mouse/gamepad button</text>
+      <text x="556" y="272" font-size="11.5" fill="#78aeed" text-anchor="middle">Esc to cancel</text>
     </g>
 
     <!-- ===== Barra lateral ===== -->
@@ -122,7 +122,7 @@
       <rect x="912" y="310" width="274" height="40" rx="8" fill="#fff" fill-opacity="0.04"/>
       <rect x="929" y="322" width="12" height="17" rx="6" fill="none" stroke="#deddda" stroke-width="1.6"/>
       <line x1="935" y1="322" x2="935" y2="330" stroke="#deddda" stroke-width="1.6"/>
-      <text x="956" y="335">Tiro (botão esq.)</text>
+      <text x="956" y="335">Fire (left button)</text>
       <!-- Deslizar -->
       <rect x="912" y="354" width="274" height="40" rx="8" fill="#fff" fill-opacity="0.04"/>
       <path d="M926 378 h18 m-6 -6 l6 6 -6 6" stroke="#deddda" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -131,7 +131,7 @@
       <rect x="912" y="398" width="274" height="40" rx="8" fill="#fff" fill-opacity="0.04"/>
       <circle cx="933" cy="417" r="6.5" fill="none" stroke="#deddda" stroke-width="1.6"/>
       <line x1="938" y1="422" x2="943" y2="427" stroke="#deddda" stroke-width="1.6" stroke-linecap="round"/>
-      <text x="956" y="423">Zoom (pinça)</text>
+      <text x="956" y="423">Zoom (pinch)</text>
       <!-- Macro -->
       <rect x="912" y="442" width="274" height="40" rx="8" fill="#fff" fill-opacity="0.04"/>
       <path d="M928 470 l6 -16 6 16 m9 -16 v16" stroke="#deddda" stroke-width="1.6" fill="none" stroke-linecap="round"/>
@@ -143,23 +143,23 @@
 
     <rect x="912" y="542" width="274" height="118" rx="12" fill="#fff" fill-opacity="0.05" stroke="#000" stroke-opacity="0.3"/>
     <text x="928" y="568" font-size="13" fill="#f6f5f4">Nome</text>
-    <text x="1170" y="568" font-size="12.5" fill="#9a9996" text-anchor="end">FPS padrão</text>
+    <text x="1170" y="568" font-size="12.5" fill="#9a9996" text-anchor="end">Default FPS</text>
     <line x1="912" y1="582" x2="1186" y2="582" stroke="#fff" stroke-opacity="0.07"/>
-    <text x="928" y="608" font-size="13" fill="#f6f5f4">Sobreposição no jogo</text>
+    <text x="928" y="608" font-size="13" fill="#f6f5f4">In-game overlay</text>
     <rect x="1128" y="594" width="42" height="24" rx="12" fill="#3584e4"/>
     <circle cx="1158" cy="606" r="9" fill="#ffffff"/>
     <line x1="912" y1="622" x2="1186" y2="622" stroke="#fff" stroke-opacity="0.07"/>
-    <text x="928" y="646" font-size="13" fill="#f6f5f4">Sensibilidade da mira</text>
+    <text x="928" y="646" font-size="13" fill="#f6f5f4">Aim sensitivity</text>
     <rect x="1056" y="640" width="114" height="5" rx="2.5" fill="#fff" fill-opacity="0.15"/>
     <rect x="1056" y="640" width="72" height="5" rx="2.5" fill="#3584e4"/>
     <circle cx="1128" cy="642.5" r="8" fill="#f6f5f4"/>
 
-    <text x="1049" y="700" font-size="11.5" fill="#9a9996" text-anchor="middle">Arraste um controle para a tela</text>
-    <text x="1049" y="718" font-size="11.5" fill="#9a9996" text-anchor="middle">As posições são salvas em % da tela</text>
+    <text x="1049" y="700" font-size="11.5" fill="#9a9996" text-anchor="middle">Drag a control onto the screen</text>
+    <text x="1049" y="718" font-size="11.5" fill="#9a9996" text-anchor="middle">Positions are saved as screen percentages</text>
     <text x="1049" y="752" font-size="11.5" fill="#78aeed" text-anchor="middle">Exportar perfil…</text>
   </g>
 
   <!-- Legenda -->
-  <text x="620" y="816" font-size="15" font-weight="700" fill="#f6f5f4" text-anchor="middle">04 · Editor de mapeamento de controles</text>
-  <text x="620" y="840" font-size="13" fill="#9a9996" text-anchor="middle">Tela ao vivo escurecida com grade · emblemas arrastáveis com alças · popover de captura de tecla · paleta de controles e ajustes do perfil</text>
+  <text x="620" y="816" font-size="15" font-weight="700" fill="#f6f5f4" text-anchor="middle">04 · Mapping editor de controles</text>
+  <text x="620" y="840" font-size="13" fill="#9a9996" text-anchor="middle">Dimmed live screen with grid · draggable badges with handles · key-capture popover · control palette and profile settings</text>
 </svg>

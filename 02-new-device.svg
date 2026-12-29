@@ -24,7 +24,7 @@
       <rect x="632" y="362" width="250" height="141" rx="10" fill="#d6d6dc"/>
     </g>
   </g>
-  <!-- escurecimento do diálogo modal -->
+  <!-- modal dialog dimming -->
   <rect x="40" y="40" width="1160" height="740" rx="12" fill="#000" fill-opacity="0.38"/>
 
   <!-- ===================== AdwDialog ===================== -->
@@ -32,11 +32,11 @@
     <rect x="396" y="86" width="448" height="648" rx="14" fill="#fafafb"/>
   </g>
 
-  <!-- Cabeçalho do diálogo -->
+  <!-- Dialog header -->
   <text x="424" y="126" font-size="14" fill="#1c71d8">Cancelar</text>
-  <text x="620" y="126" font-size="15" font-weight="700" fill="#241f31" text-anchor="middle">Novo dispositivo</text>
+  <text x="620" y="126" font-size="15" font-weight="700" fill="#241f31" text-anchor="middle">New Device</text>
   <rect x="754" y="106" width="66" height="30" rx="15" fill="#3584e4"/>
-  <text x="787" y="126" font-size="13.5" font-weight="600" fill="#ffffff" text-anchor="middle">Criar</text>
+  <text x="787" y="126" font-size="13.5" font-weight="600" fill="#ffffff" text-anchor="middle">Create</text>
 
   <!-- Grupo 1 -->
   <rect x="424" y="158" width="396" height="146" rx="12" fill="#ffffff" stroke="#000" stroke-opacity="0.12"/>
@@ -52,7 +52,7 @@
   <path d="M796 232 l6 6 6 -6" stroke="#9a9996" stroke-width="1.6" fill="none" stroke-linecap="round"/>
   <line x1="424" y1="255" x2="820" y2="255" stroke="#000" stroke-opacity="0.08"/>
 
-  <text x="442" y="284" font-size="13.5" fill="#241f31">Tradução ARM → x86</text>
+  <text x="442" y="284" font-size="13.5" fill="#241f31">ARM → x86 translation</text>
   <text x="788" y="284" font-size="12.5" fill="#77767b" text-anchor="end">libndk</text>
   <path d="M796 278 l6 6 6 -6" stroke="#9a9996" stroke-width="1.6" fill="none" stroke-linecap="round"/>
 
@@ -67,10 +67,10 @@
   <text x="775" y="381" font-size="13" fill="#241f31">+</text>
   <line x1="736" y1="366" x2="736" y2="386" stroke="#000" stroke-opacity="0.08"/>
   <line x1="766" y1="366" x2="766" y2="386" stroke="#000" stroke-opacity="0.08"/>
-  <text x="688" y="380" font-size="12.5" fill="#9a9996" text-anchor="end">núcleos</text>
+  <text x="688" y="380" font-size="12.5" fill="#9a9996" text-anchor="end">cores</text>
   <line x1="424" y1="398" x2="820" y2="398" stroke="#000" stroke-opacity="0.08"/>
 
-  <text x="442" y="428" font-size="13.5" fill="#241f31">Memória</text>
+  <text x="442" y="428" font-size="13.5" fill="#241f31">Memory</text>
   <text x="802" y="428" font-size="12.5" fill="#77767b" text-anchor="end">8 GiB</text>
   <line x1="424" y1="446" x2="820" y2="446" stroke="#000" stroke-opacity="0.08"/>
 
@@ -79,21 +79,21 @@
   <path d="M796 470 l6 6 6 -6" stroke="#9a9996" stroke-width="1.6" fill="none" stroke-linecap="round"/>
   <line x1="424" y1="494" x2="820" y2="494" stroke="#000" stroke-opacity="0.08"/>
 
-  <text x="442" y="524" font-size="13.5" fill="#241f31">Resolução</text>
+  <text x="442" y="524" font-size="13.5" fill="#241f31">Resolution</text>
   <text x="802" y="524" font-size="12.5" fill="#77767b" text-anchor="end">1920 × 1080 · 240 dpi</text>
 
   <!-- Grupo 3: alternador -->
   <rect x="424" y="572" width="396" height="56" rx="12" fill="#ffffff" stroke="#000" stroke-opacity="0.12"/>
-  <text x="442" y="595" font-size="13.5" fill="#241f31">Otimizar para jogos</text>
+  <text x="442" y="595" font-size="13.5" fill="#241f31">Optimize for Gaming</text>
   <text x="442" y="612" font-size="11.5" fill="#9a9996">Prioriza FPS: gfxstream, hugepages e CPU fixa</text>
   <rect x="756" y="586" width="46" height="26" rx="13" fill="#3584e4"/>
   <circle cx="789" cy="599" r="10" fill="#ffffff"/>
 
-  <!-- Rodapé informativo -->
-  <text x="622" y="666" font-size="11.5" fill="#9a9996" text-anchor="middle">O dispositivo usa um disco qcow2 com snapshots automáticos.</text>
-  <text x="622" y="684" font-size="11.5" fill="#9a9996" text-anchor="middle">Loja de apps: Aurora Store (pré-instalada na imagem).</text>
+  <!-- Informational footer -->
+  <text x="622" y="666" font-size="11.5" fill="#9a9996" text-anchor="middle">The device uses a qcow2 disk with automatic snapshots.</text>
+  <text x="622" y="684" font-size="11.5" fill="#9a9996" text-anchor="middle">App store: Aurora Store (preinstalled in the image).</text>
 
   <!-- Legenda -->
-  <text x="620" y="816" font-size="15" font-weight="700" fill="#241f31" text-anchor="middle">02 · Diálogo “Novo dispositivo”</text>
-  <text x="620" y="840" font-size="13" fill="#5e5c64" text-anchor="middle">AdwDialog + AdwPreferencesGroup/AdwActionRow · ação sugerida “Criar” · grupos Nome/Sistema, Desempenho e atalho de otimização</text>
+  <text x="620" y="816" font-size="15" font-weight="700" fill="#241f31" text-anchor="middle">02 · “New Device” Dialog</text>
+  <text x="620" y="840" font-size="13" fill="#5e5c64" text-anchor="middle">AdwDialog + AdwPreferencesGroup/AdwActionRow · suggested “Create” action · Name/System and Performance groups plus optimization shortcut</text>
 </svg>

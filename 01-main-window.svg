@@ -41,7 +41,7 @@
     <line x1="40" y1="88" x2="1200" y2="88" stroke="#000" stroke-opacity="0.10"/>
   </g>
 
-  <!-- Botão + (novo) -->
+  <!-- + button (new) -->
   <rect x="58" y="47" width="34" height="34" rx="7" fill="#000" fill-opacity="0.06"/>
   <path d="M75 56 v18 M66 65 h18" stroke="#33302f" stroke-width="1.8" stroke-linecap="round"/>
 
@@ -52,14 +52,14 @@
       <rect x="492" y="58" width="5.5" height="5.5"/><rect x="500.5" y="58" width="5.5" height="5.5"/>
       <rect x="492" y="66.5" width="5.5" height="5.5"/><rect x="500.5" y="66.5" width="5.5" height="5.5"/>
     </g>
-    <text x="556" y="69" fill="#2c2a33" font-weight="600">Biblioteca</text>
+    <text x="556" y="69" fill="#2c2a33" font-weight="600">Library</text>
 
     <rect x="624" y="48" width="156" height="32" rx="7" fill="none"/>
     <rect x="646" y="56" width="10" height="16" rx="2.5" fill="none" stroke="#77767b" stroke-width="1.5"/>
-    <text x="716" y="69" fill="#77767b">Dispositivos</text>
+    <text x="716" y="69" fill="#77767b">Devices</text>
   </g>
 
-  <!-- Botões à direita: busca, menu, fechar -->
+  <!-- Right-side buttons: search, menu, close -->
   <rect x="1052" y="47" width="34" height="34" rx="7" fill="#000" fill-opacity="0.06"/>
   <circle cx="1067" cy="62" r="5.5" fill="none" stroke="#33302f" stroke-width="1.7"/>
   <line x1="1071.5" y1="66.5" x2="1076" y2="71" stroke="#33302f" stroke-width="1.7" stroke-linecap="round"/>
@@ -70,12 +70,12 @@
   <circle cx="1162" cy="64" r="12" fill="#000" fill-opacity="0.08"/>
   <path d="M1157.5 59.5 l9 9 M1166.5 59.5 l-9 9" stroke="#3d3846" stroke-width="1.7" stroke-linecap="round"/>
 
-  <!-- Cabeçalho da seção -->
+  <!-- Section header -->
   <text x="84" y="130" font-size="16" font-weight="700" fill="#241f31">Jogos</text>
   <text x="1156" y="130" font-size="13" fill="#1c71d8" text-anchor="end">Ordenar por uso recente ▾</text>
 
   <!-- ===== Linha 1 de capas ===== -->
-  <!-- Card 1 (hover: botão Jogar) -->
+  <!-- Card 1 (hover: Play button) -->
   <rect x="84" y="150" width="250" height="141" rx="10" fill="url(#g1)"/>
   <g clip-path="url(#c1)">
     <circle cx="134" cy="246" r="70" fill="#ffffff" fill-opacity="0.12"/>
@@ -86,21 +86,21 @@
   <circle cx="209" cy="220" r="26" fill="#3584e4"/>
   <path d="M201 207 l22 13 -22 13 z" fill="#ffffff"/>
   <text x="84" y="313" font-size="14" font-weight="600" fill="#241f31">Arena Nova</text>
-  <text x="84" y="331" font-size="12" fill="#77767b">Perfil: FPS padrão · 2 h atrás</text>
+  <text x="84" y="331" font-size="12" fill="#77767b">Profile: Default FPS · 2 h ago</text>
 
   <!-- Card 2 -->
   <rect x="358" y="150" width="250" height="141" rx="10" fill="url(#g2)"/>
   <circle cx="470" cy="220" r="38" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="7"/>
   <circle cx="470" cy="220" r="12" fill="#fff" fill-opacity="0.85"/>
   <text x="358" y="313" font-size="14" font-weight="600" fill="#241f31">Drift Rivais</text>
-  <text x="358" y="331" font-size="12" fill="#77767b">Perfil: Corrida · ontem</text>
+  <text x="358" y="331" font-size="12" fill="#77767b">Profile: Corrida · ontem</text>
 
   <!-- Card 3 -->
   <rect x="632" y="150" width="250" height="141" rx="10" fill="url(#g3)"/>
   <path d="M712 256 l44 -86 44 86 z" fill="#fff" fill-opacity="0.25"/>
   <path d="M738 256 l30 -56 30 56 z" fill="#fff" fill-opacity="0.45"/>
-  <text x="632" y="313" font-size="14" font-weight="600" fill="#241f31">Saga Mítica</text>
-  <text x="632" y="331" font-size="12" fill="#77767b">Perfil: MOBA · 3 dias atrás</text>
+  <text x="632" y="313" font-size="14" font-weight="600" fill="#241f31">Mythic Saga</text>
+  <text x="632" y="331" font-size="12" fill="#77767b">Profile: MOBA · 3 days ago</text>
 
   <!-- Card 4 -->
   <rect x="906" y="150" width="250" height="141" rx="10" fill="url(#g4)"/>
@@ -111,28 +111,28 @@
     <rect x="1022" y="212" width="18" height="18" rx="4"/>
   </g>
   <text x="906" y="313" font-size="14" font-weight="600" fill="#241f31">Bloco a Bloco</text>
-  <text x="906" y="331" font-size="12" fill="#77767b">Perfil: Toque direto</text>
+  <text x="906" y="331" font-size="12" fill="#77767b">Profile: Toque direto</text>
 
   <!-- ===== Linha 2 ===== -->
   <rect x="84" y="362" width="250" height="141" rx="10" fill="url(#g5)"/>
   <circle cx="209" cy="432" r="34" fill="#fff" fill-opacity="0.3"/>
   <circle cx="184" cy="412" r="12" fill="#fff" fill-opacity="0.7"/>
-  <text x="84" y="525" font-size="14" font-weight="600" fill="#241f31">Céu Aberto</text>
-  <text x="84" y="543" font-size="12" fill="#77767b">Perfil: Simulação</text>
+  <text x="84" y="525" font-size="14" font-weight="600" fill="#241f31">Open Sky</text>
+  <text x="84" y="543" font-size="12" fill="#77767b">Profile: Simulation</text>
 
   <rect x="358" y="362" width="250" height="141" rx="10" fill="url(#g6)"/>
   <path d="M420 470 q63 -90 126 0" stroke="#fff" stroke-opacity="0.8" stroke-width="7" fill="none" stroke-linecap="round"/>
-  <text x="358" y="525" font-size="14" font-weight="600" fill="#241f31">Maré Alta</text>
-  <text x="358" y="543" font-size="12" fill="#77767b">Perfil: Aventura</text>
+  <text x="358" y="525" font-size="14" font-weight="600" fill="#241f31">High Tide</text>
+  <text x="358" y="543" font-size="12" fill="#77767b">Profile: Aventura</text>
 
   <rect x="632" y="362" width="250" height="141" rx="10" fill="url(#g7)"/>
   <g stroke="#57e389" stroke-width="3" fill="none" stroke-linecap="round">
     <path d="M700 460 l20 -34 18 18 22 -42"/>
   </g>
   <text x="632" y="525" font-size="14" font-weight="600" fill="#241f31">Vetor Zero</text>
-  <text x="632" y="543" font-size="12" fill="#77767b">Perfil: FPS padrão</text>
+  <text x="632" y="543" font-size="12" fill="#77767b">Profile: Default FPS</text>
 
-  <!-- Card "Adicionar jogo" -->
+  <!-- Card "Add game" -->
   <rect x="906" y="362" width="250" height="141" rx="10" fill="none" stroke="#9a9996" stroke-dasharray="7 6" stroke-width="2"/>
   <path d="M1031 412 v32 M1015 428 h32" stroke="#77767b" stroke-width="2.5" stroke-linecap="round"/>
   <text x="1031" y="478" font-size="13" fill="#77767b" text-anchor="middle">Instalar APK ou buscar na loja</text>
@@ -143,9 +143,9 @@
   <text x="116" y="742" font-size="12.5" fill="#3d3846">KVM ativo · GPU: gfxstream (Vulkan)</text>
 
   <!-- Dica de arrastar-e-soltar -->
-  <text x="1156" y="742" font-size="12.5" fill="#9a9996" text-anchor="end">Arraste um .apk para instalar no dispositivo padrão</text>
+  <text x="1156" y="742" font-size="12.5" fill="#9a9996" text-anchor="end">Drop an .apk to install it on the default device</text>
 
   <!-- Legenda -->
-  <text x="620" y="816" font-size="15" font-weight="700" fill="#241f31" text-anchor="middle">01 · Janela principal — Biblioteca</text>
-  <text x="620" y="840" font-size="13" fill="#5e5c64" text-anchor="middle">AdwApplicationWindow + AdwViewSwitcher (Biblioteca | Dispositivos) · grade de capas com ação “Jogar” · chip de status do hipervisor</text>
+  <text x="620" y="816" font-size="15" font-weight="700" fill="#241f31" text-anchor="middle">01 · Main window — Library</text>
+  <text x="620" y="840" font-size="13" fill="#5e5c64" text-anchor="middle">AdwApplicationWindow + AdwViewSwitcher (Library | Devices) · cover grid with “Play” action · hypervisor status chip</text>
 </svg>
