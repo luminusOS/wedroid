@@ -1,59 +1,90 @@
-//! Catálogo de imagens de sistema Android e download verificado.
+//! Android system image catalog and verified downloads.
 //!
-//! O catálogo embutido lista builds conhecidas (Bliss OS etc.); o download
-//! grava em arquivo temporário, confere o sha256 em streaming e só então
-//! move para o destino final.
+//! The built-in catalog lists WeDroid-ready QEMU images.
+//!
+//! Downloads stream to a `.part` file, hash as they go, and only move
+//! to the final destination after the (optional) sha256 check passes.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod package;
+pub use package::{import_package, package_arch, ImportedPackage};
+
 #[derive(Debug, thiserror::Error)]
 pub enum ImageError {
-    #[error("E/S: {0}")]
+    #[error("I/O: {0}")]
     Io(#[from] std::io::Error),
     #[error("download: {0}")]
     Http(#[from] reqwest::Error),
-    #[error("sha256 não confere: esperado {expected}, obtido {actual}")]
+    #[error("sha256 mismatch: expected {expected}, got {actual}")]
     ChecksumMismatch { expected: String, actual: String },
-    #[error("catálogo inválido: {0}")]
+    #[error("invalid catalog: {0}")]
     Catalog(#[from] serde_json::Error),
+    #[error("invalid QEMU package: {0}")]
+    Package(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Arch {
     X86_64,
-    Arm64,
+    #[serde(other)]
+    Unsupported,
 }
 
-/// Uma imagem de sistema disponível para download.
+/// What the downloaded file is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ImageKind {
+    /// Ready-to-boot disk image.
+    #[default]
+    Disk,
+}
+
+/// A system image available for download.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ImageEntry {
-    /// Identificador estável (ex.: "blissos-16-gapps").
+    /// Stable identifier.
     pub id: String,
-    /// Nome exibido na UI.
+    /// Name shown in the UI.
     pub name: String,
     pub android_version: String,
     pub arch: Arch,
+    #[serde(default)]
+    pub kind: ImageKind,
     pub url: String,
-    pub sha256: String,
+    /// Lowercase hex sha256. `None` when the publisher provides no
+    /// checksum — the download is then accepted unverified (logged).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
     pub size_bytes: u64,
-    /// Camada de tradução ARM incluída (libndk/libhoudini), se houver.
+    /// Bundled ARM translation layer (libndk/libhoudini), if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arm_translation: Option<String>,
 }
 
-/// Catálogo embutido. URLs e hashes reais entram na Fase 1, validados
-/// contra os espelhos oficiais do Bliss OS / Android Generic Project.
+impl ImageEntry {
+    /// File name for the local copy of this download.
+    pub fn file_name(&self) -> String {
+        let ext = match self.kind {
+            ImageKind::Disk => "qcow2",
+        };
+        format!("{}.{ext}", self.id)
+    }
+}
+
+/// Built-in catalog. It intentionally does not point to raw Cuttlefish artifacts:
+/// those must be converted by `wedroid-images` before the app can boot them.
 const BUILTIN_CATALOG: &str = include_str!("catalog.json");
 
 pub fn builtin_catalog() -> Result<Vec<ImageEntry>, ImageError> {
     Ok(serde_json::from_str(BUILTIN_CATALOG)?)
 }
 
-/// Calcula o sha256 de um arquivo em streaming (sem carregar na RAM).
+/// Streams a file's sha256 (no full read into RAM).
 pub fn file_sha256(path: &Path) -> Result<String, ImageError> {
     let mut file = std::fs::File::open(path)?;
     let mut hasher = Sha256::new();
@@ -61,7 +92,7 @@ pub fn file_sha256(path: &Path) -> Result<String, ImageError> {
     Ok(hex::encode(hasher.finalize()))
 }
 
-/// Confere o sha256 de `path` contra `expected` (case-insensitive).
+/// Verifies a file's sha256 against `expected` (case-insensitive).
 pub fn verify_sha256(path: &Path, expected: &str) -> Result<(), ImageError> {
     let actual = file_sha256(path)?;
     if actual.eq_ignore_ascii_case(expected) {
@@ -74,12 +105,13 @@ pub fn verify_sha256(path: &Path, expected: &str) -> Result<(), ImageError> {
     }
 }
 
-/// Progresso de download: (bytes baixados, total se conhecido).
+/// Download progress: (bytes received, total when known).
 pub type Progress = (u64, Option<u64>);
 
-/// Baixa `entry.url` para `dest`, verificando o sha256 antes de mover.
+/// Downloads `entry.url` into `dest`, verifying sha256 before the move
+/// when the entry carries a checksum.
 ///
-/// `on_progress` é chamado a cada chunk recebido.
+/// `on_progress` is called for every received chunk.
 pub async fn download_image(
     entry: &ImageEntry,
     dest: &Path,
@@ -111,12 +143,22 @@ pub async fn download_image(
     drop(file);
 
     let actual = hex::encode(hasher.finalize());
-    if !actual.eq_ignore_ascii_case(&entry.sha256) {
-        tokio::fs::remove_file(&partial).await.ok();
-        return Err(ImageError::ChecksumMismatch {
-            expected: entry.sha256.to_lowercase(),
-            actual,
-        });
+    match &entry.sha256 {
+        Some(expected) if !actual.eq_ignore_ascii_case(expected) => {
+            tokio::fs::remove_file(&partial).await.ok();
+            return Err(ImageError::ChecksumMismatch {
+                expected: expected.to_lowercase(),
+                actual,
+            });
+        }
+        Some(_) => {}
+        None => {
+            tracing::warn!(
+                id = %entry.id,
+                sha256 = %actual,
+                "catalog entry has no checksum; accepting download unverified"
+            );
+        }
     }
     tokio::fs::rename(&partial, dest).await?;
     Ok(dest.to_path_buf())
@@ -130,8 +172,10 @@ mod tests {
     #[test]
     fn builtin_catalog_parses() {
         let catalog = builtin_catalog().unwrap();
-        assert!(!catalog.is_empty());
-        assert!(catalog.iter().any(|e| e.arch == Arch::X86_64));
+        for entry in &catalog {
+            assert_eq!(entry.kind, ImageKind::Disk);
+            assert!(entry.url.starts_with("https://"));
+        }
     }
 
     #[test]

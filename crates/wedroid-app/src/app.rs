@@ -3,18 +3,25 @@ use relm4::prelude::*;
 use relm4::{adw, gtk, Controller};
 
 use crate::pages::devices::{DevicesPage, DevicesPageOutput};
+use crate::pages::game::{GamePage, GamePageMsg};
 use crate::pages::library::{LibraryPage, LibraryPageOutput};
 
 pub struct App {
     devices: Controller<DevicesPage>,
+    game: Controller<GamePage>,
     library: Controller<LibraryPage>,
     toaster: adw::ToastOverlay,
+    stack: adw::ViewStack,
     kvm_ok: bool,
 }
 
 #[derive(Debug)]
 pub enum AppMsg {
     Toast(String),
+    OpenGame {
+        device: String,
+        qmp_socket: std::path::PathBuf,
+    },
 }
 
 #[relm4::component(pub)]
@@ -39,20 +46,18 @@ impl SimpleComponent for App {
                         },
 
                         pack_start = &gtk::Label {
-                            set_label: if model.kvm_ok { "KVM ativo" } else { "KVM indisponível" },
+                            set_label: if model.kvm_ok { "KVM available" } else { "KVM unavailable" },
                             set_tooltip_text: Some(if model.kvm_ok {
-                                "Aceleração de hardware disponível (/dev/kvm)"
+                                "Hardware acceleration available (/dev/kvm)"
                             } else {
-                                "Sem acesso a /dev/kvm — a emulação será inviável para jogos"
+                                "WeDroid requires an x86_64 host with access to /dev/kvm"
                             }),
                             add_css_class: if model.kvm_ok { "success" } else { "error" },
                             add_css_class: "heading",
                         },
                     },
 
-                    #[wrap(Some)]
-                    #[name = "stack"]
-                    set_content = &adw::ViewStack {},
+                    set_content: Some(&model.stack),
                 },
             },
         }
@@ -67,7 +72,11 @@ impl SimpleComponent for App {
             .launch(())
             .forward(sender.input_sender(), |out| match out {
                 DevicesPageOutput::Toast(text) => AppMsg::Toast(text),
+                DevicesPageOutput::GameStarted { device, qmp_socket } => {
+                    AppMsg::OpenGame { device, qmp_socket }
+                }
             });
+        let game = GamePage::builder().launch(()).detach();
         let library = LibraryPage::builder()
             .launch(())
             .forward(sender.input_sender(), |out| match out {
@@ -76,25 +85,33 @@ impl SimpleComponent for App {
 
         let model = App {
             devices,
+            game,
             library,
             toaster: adw::ToastOverlay::new(),
+            stack: adw::ViewStack::new(),
             kvm_ok: wedroid_vm::kvm_available(),
         };
         let toaster = model.toaster.clone();
         let widgets = view_output!();
-        widgets.stack.add_titled_with_icon(
+        model.stack.add_titled_with_icon(
             model.library.widget(),
             Some("library"),
-            "Biblioteca",
+            "Library",
             "applications-games-symbolic",
         );
-        widgets.stack.add_titled_with_icon(
+        model.stack.add_titled_with_icon(
             model.devices.widget(),
             Some("devices"),
-            "Dispositivos",
+            "Devices",
             "computer-symbolic",
         );
-        widgets.switcher.set_stack(Some(&widgets.stack));
+        model.stack.add_titled_with_icon(
+            model.game.widget(),
+            Some("game"),
+            "Game",
+            "input-gaming-symbolic",
+        );
+        widgets.switcher.set_stack(Some(&model.stack));
 
         ComponentParts { model, widgets }
     }
@@ -103,6 +120,15 @@ impl SimpleComponent for App {
         match msg {
             AppMsg::Toast(text) => {
                 self.toaster.add_toast(adw::Toast::new(&text));
+            }
+            AppMsg::OpenGame { device, qmp_socket } => {
+                self.stack.set_visible_child_name("game");
+                self.toaster
+                    .add_toast(adw::Toast::new(&format!("Opening \"{device}\" in Game")));
+                self.game.emit(GamePageMsg::Connect {
+                    device,
+                    socket: qmp_socket,
+                });
             }
         }
     }

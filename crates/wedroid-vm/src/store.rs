@@ -3,16 +3,16 @@ use std::path::{Path, PathBuf};
 use crate::device::DeviceConfig;
 use crate::VmError;
 
-/// Persistência dos dispositivos em `~/.local/share/wedroid/devices/*.json`.
+/// Device persistence under `~/.local/share/wedroid/devices/*.json`.
 pub struct DeviceStore {
     dir: PathBuf,
 }
 
 impl DeviceStore {
-    /// Local padrão dentro do XDG data dir do usuário.
+    /// Default location inside the user's XDG data dir.
     pub fn default_location() -> Result<Self, VmError> {
         let dir = dirs::data_dir()
-            .ok_or_else(|| VmError::Io(std::io::Error::other("XDG data dir indisponível")))?
+            .ok_or_else(|| VmError::Io(std::io::Error::other("XDG data dir unavailable")))?
             .join("wedroid")
             .join("devices");
         Self::at(dir)
@@ -38,7 +38,7 @@ impl DeviceStore {
                     .and_then(|s| serde_json::from_str(&s).map_err(VmError::from))
                 {
                     Ok(cfg) => devices.push(cfg),
-                    Err(e) => tracing::warn!("dispositivo inválido em {path:?}: {e}"),
+                    Err(e) => tracing::warn!("invalid device at {path:?}: {e}"),
                 }
             }
         }
@@ -78,7 +78,7 @@ mod tests {
 
         let listed = store.list().unwrap();
         assert_eq!(listed.len(), 2);
-        assert_eq!(listed[0].name, "Alfa", "ordenado por nome");
+        assert_eq!(listed[0].name, "Alfa", "sorted by name");
 
         store.remove(&a).unwrap();
         assert_eq!(store.list().unwrap().len(), 1);

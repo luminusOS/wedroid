@@ -1,16 +1,17 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use relm4::adw::prelude::*;
 use relm4::factory::{DynamicIndex, FactoryComponent, FactorySender, FactoryVecDeque};
 use relm4::prelude::*;
 use relm4::{adw, gtk, Controller};
+use wedroid_images::{ImageEntry, ImportedPackage};
 use wedroid_vm::qemu::{default_runtime_dir, DisplayMode};
 use wedroid_vm::{DeviceConfig, DeviceStore, GpuProfile, VmHandle};
 
 use crate::dialogs::new_device::{NewDeviceDialog, NewDeviceDialogOutput};
 
-/// Linha de um dispositivo na lista.
+/// One device row in the list.
 pub struct DeviceRow {
     config: DeviceConfig,
     running: bool,
@@ -42,12 +43,14 @@ impl FactoryComponent for DeviceRow {
         adw::ActionRow {
             set_title: &self.config.name,
             set_subtitle: &format!(
-                "{} vCPU · {} MiB · {} · adb :{}",
+                "x86_64 · KVM · {} vCPU · {} MiB · {} · adb :{}",
                 self.config.cpus,
                 self.config.ram_mib,
                 match self.config.gpu {
                     GpuProfile::Gaming => "gfxstream",
-                    GpuProfile::Compatibility => "VirGL/Venus",
+                    GpuProfile::Venus => "VirGL + Venus",
+                    GpuProfile::Compatibility => "VirGL",
+                    GpuProfile::Software => "2D",
                 },
                 self.config.adb_port,
             ),
@@ -55,7 +58,7 @@ impl FactoryComponent for DeviceRow {
             add_suffix = &gtk::Button {
                 set_valign: gtk::Align::Center,
                 set_icon_name: "user-trash-symbolic",
-                set_tooltip_text: Some("Remover dispositivo"),
+                set_tooltip_text: Some("Remove device"),
                 add_css_class: "flat",
                 connect_clicked[sender, index] => move |_| {
                     let _ = sender.output(DeviceRowOutput::Delete(index.clone()));
@@ -71,7 +74,7 @@ impl FactoryComponent for DeviceRow {
                     "media-playback-start-symbolic"
                 },
                 #[watch]
-                set_tooltip_text: Some(if self.running { "Parar" } else { "Iniciar" }),
+                set_tooltip_text: Some(if self.running { "Stop" } else { "Start" }),
                 add_css_class: "flat",
                 connect_clicked => DeviceRowMsg::Toggle,
             },
@@ -101,11 +104,23 @@ impl FactoryComponent for DeviceRow {
     }
 }
 
-/// Página "Dispositivos": lista, criação e ciclo de vida das VMs.
+struct RunningDevice {
+    vm: VmHandle,
+    boot_check: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for RunningDevice {
+    fn drop(&mut self) {
+        self.boot_check.abort();
+    }
+}
+
+/// "Devices" page: listing, creation and VM lifecycle.
 pub struct DevicesPage {
     store: Option<DeviceStore>,
     rows: FactoryVecDeque<DeviceRow>,
-    running: HashMap<String, VmHandle>,
+    running: HashMap<String, RunningDevice>,
+    starting: HashSet<String>,
     new_dialog: Controller<NewDeviceDialog>,
     root_box: gtk::Box,
 }
@@ -113,17 +128,28 @@ pub struct DevicesPage {
 #[derive(Debug)]
 pub enum DevicesPageMsg {
     ShowNewDialog,
-    Created(DeviceConfig),
+    Created(
+        Box<DeviceConfig>,
+        Option<Box<ImageEntry>>,
+        Option<ImportedPackage>,
+    ),
     Play(DynamicIndex),
     Stop(DynamicIndex),
     Delete(DynamicIndex),
+    VmStarted(Box<DeviceConfig>, Result<VmHandle, wedroid_vm::VmError>),
+    CheckProcess(String, u32),
     VmStopped(String),
-    AdbResult(String, Result<(), String>),
+    BootResult(String, u32, Result<(), wedroid_adb::AdbError>),
+    DownloadFinished(String, Result<(), String>),
 }
 
 #[derive(Debug)]
 pub enum DevicesPageOutput {
     Toast(String),
+    GameStarted {
+        device: String,
+        qmp_socket: std::path::PathBuf,
+    },
 }
 
 #[relm4::component(pub)]
@@ -138,18 +164,16 @@ impl SimpleComponent for DevicesPage {
 
             gtk::Stack {
                 set_vexpand: true,
-                #[watch]
-                set_visible_child_name: if model.rows.is_empty() { "empty" } else { "list" },
 
                 add_named[Some("empty")] = &adw::StatusPage {
                     set_icon_name: Some("computer-symbolic"),
-                    set_title: "Nenhum dispositivo",
+                    set_title: "No devices",
                     set_description: Some(
-                        "Crie um dispositivo virtual Android para começar a jogar.",
+                        "Create an Android virtual device to start playing.",
                     ),
                     #[wrap(Some)]
                     set_child = &gtk::Button {
-                        set_label: "Criar dispositivo",
+                        set_label: "Create Device",
                         set_halign: gtk::Align::Center,
                         add_css_class: "suggested-action",
                         add_css_class: "pill",
@@ -175,7 +199,7 @@ impl SimpleComponent for DevicesPage {
                             },
 
                             gtk::Button {
-                                set_label: "Novo dispositivo",
+                                set_label: "New Device",
                                 set_halign: gtk::Align::Center,
                                 add_css_class: "pill",
                                 connect_clicked => DevicesPageMsg::ShowNewDialog,
@@ -183,6 +207,8 @@ impl SimpleComponent for DevicesPage {
                         },
                     },
                 },
+                #[watch]
+                set_visible_child_name: if model.rows.is_empty() { "empty" } else { "list" },
             },
         }
     }
@@ -204,13 +230,15 @@ impl SimpleComponent for DevicesPage {
             NewDeviceDialog::builder()
                 .launch(())
                 .forward(sender.input_sender(), |out| match out {
-                    NewDeviceDialogOutput::Created(cfg) => DevicesPageMsg::Created(cfg),
+                    NewDeviceDialogOutput::Created(cfg, entry, package) => {
+                        DevicesPageMsg::Created(cfg, entry, package)
+                    }
                 });
 
         let store = match DeviceStore::default_location() {
             Ok(store) => Some(store),
             Err(e) => {
-                tracing::error!("sem armazenamento de dispositivos: {e}");
+                tracing::error!("device storage unavailable: {e}");
                 None
             }
         };
@@ -219,6 +247,7 @@ impl SimpleComponent for DevicesPage {
             store,
             rows,
             running: HashMap::new(),
+            starting: HashSet::new(),
             new_dialog,
             root_box: root.clone(),
         };
@@ -231,7 +260,7 @@ impl SimpleComponent for DevicesPage {
                         guard.push_back(device);
                     }
                 }
-                Err(e) => tracing::error!("falha ao listar dispositivos: {e}"),
+                Err(e) => tracing::error!("failed to list devices: {e}"),
             }
         }
 
@@ -246,40 +275,155 @@ impl SimpleComponent for DevicesPage {
             DevicesPageMsg::ShowNewDialog => {
                 self.new_dialog.widget().present(Some(&self.root_box));
             }
-            DevicesPageMsg::Created(cfg) => {
-                if let Some(store) = &self.store {
-                    if let Err(e) = store.save(&cfg) {
-                        self.toast(&sender, format!("Erro ao salvar dispositivo: {e}"));
-                        return;
+            DevicesPageMsg::Created(cfg, entry, package) => {
+                let cfg = *cfg;
+                let entry = entry.map(|entry| *entry);
+                let Some(store) = &self.store else {
+                    self.toast(&sender, "Device storage is unavailable".into());
+                    return;
+                };
+                if cfg.slug().is_empty()
+                    || store.dir().join(format!("{}.json", cfg.slug())).exists()
+                {
+                    self.toast(
+                        &sender,
+                        "Choose a unique device name containing letters or numbers".into(),
+                    );
+                    return;
+                }
+                if let Err(e) = store.save(&cfg) {
+                    self.toast(&sender, format!("Failed to save device: {e}"));
+                    return;
+                }
+                if let Some(package) = package {
+                    package.keep();
+                }
+                self.toast(&sender, format!("Device \"{}\" created", cfg.name));
+
+                if let Some(entry) = entry {
+                    if !cfg.image.exists() {
+                        self.toast(
+                            &sender,
+                            format!(
+                                "Downloading {} image ({} MiB)...",
+                                entry.name,
+                                entry.size_bytes >> 20
+                            ),
+                        );
+                        let input = sender.input_sender().clone();
+                        let name = cfg.name.clone();
+                        let download_dest = cfg.image.clone();
+                        let entry_for_image = entry.clone();
+                        relm4::spawn(async move {
+                            let result = wedroid_images::download_image(
+                                &entry_for_image,
+                                &download_dest,
+                                |_| {},
+                            )
+                            .await
+                            .map(|_| ())
+                            .map_err(|e| e.to_string());
+                            input.emit(DevicesPageMsg::DownloadFinished(
+                                format!("{name} image"),
+                                result,
+                            ));
+                        });
                     }
                 }
-                self.toast(&sender, format!("Dispositivo \"{}\" criado", cfg.name));
                 self.rows.guard().push_back(cfg);
             }
+            DevicesPageMsg::DownloadFinished(name, result) => match result {
+                Ok(()) => self.toast(&sender, format!("Image for \"{name}\" is ready")),
+                Err(e) => self.toast(&sender, format!("Download for \"{name}\" failed: {e}")),
+            },
             DevicesPageMsg::Play(index) => self.play(index, &sender),
+            DevicesPageMsg::VmStarted(cfg, result) => {
+                self.starting.remove(&cfg.name);
+                if !self.rows.iter().any(|row| row.config == *cfg) {
+                    return;
+                }
+                match result {
+                    Ok(handle) => {
+                        let qmp_socket = handle.qmp_socket.clone();
+                        let pid = handle.child.id();
+                        let input = sender.input_sender().clone();
+                        let name = cfg.name.clone();
+                        let adb = wedroid_adb::AdbClient::for_local_port(cfg.adb_port);
+                        let boot_check = relm4::spawn(async move {
+                            let result = adb.wait_for_boot(Duration::from_secs(120)).await;
+                            let _ = input.send(DevicesPageMsg::BootResult(name, pid, result));
+                        });
+                        self.running.insert(
+                            cfg.name.clone(),
+                            RunningDevice {
+                                vm: handle,
+                                boot_check,
+                            },
+                        );
+                        self.set_running_by_name(&cfg.name, true);
+                        sender.input(DevicesPageMsg::CheckProcess(cfg.name.clone(), pid));
+                        let _ = sender.output(DevicesPageOutput::GameStarted {
+                            device: cfg.name.clone(),
+                            qmp_socket,
+                        });
+                    }
+                    Err(e) => self.toast(&sender, format!("Failed to start \"{}\": {e}", cfg.name)),
+                }
+            }
+            DevicesPageMsg::CheckProcess(name, pid) => {
+                let Some(RunningDevice { vm, .. }) = self.running.get_mut(&name) else {
+                    return;
+                };
+                if vm.child.id() != pid {
+                    return;
+                }
+                if vm.is_running() {
+                    let input = sender.input_sender().clone();
+                    relm4::spawn(async move {
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        let _ = input.send(DevicesPageMsg::CheckProcess(name, pid));
+                    });
+                } else {
+                    self.running.remove(&name);
+                    self.set_running_by_name(&name, false);
+                    self.toast(&sender, format!("QEMU exited for \"{name}\""));
+                }
+            }
             DevicesPageMsg::Stop(index) => self.stop(index, &sender),
             DevicesPageMsg::Delete(index) => {
                 let i = index.current_index();
                 let removed = self.rows.guard().remove(i);
                 if let Some(row) = removed {
-                    if let Some(mut handle) = self.running.remove(&row.config.name) {
-                        handle.kill();
-                    }
+                    self.running.remove(&row.config.name);
                     if let Some(store) = &self.store {
                         let _ = store.remove(&row.config);
                     }
-                    self.toast(&sender, format!("\"{}\" removido", row.config.name));
+                    self.toast(&sender, format!("\"{}\" removed", row.config.name));
                 }
             }
             DevicesPageMsg::VmStopped(name) => {
                 self.running.remove(&name);
                 self.set_running_by_name(&name, false);
-                self.toast(&sender, format!("\"{name}\" parado"));
+                self.toast(&sender, format!("\"{name}\" stopped"));
             }
-            DevicesPageMsg::AdbResult(name, result) => match result {
-                Ok(()) => self.toast(&sender, format!("ADB conectado a \"{name}\"")),
-                Err(e) => tracing::warn!("ADB não conectou a {name}: {e}"),
-            },
+            DevicesPageMsg::BootResult(name, pid, result) => {
+                let Some(device) = self.running.get_mut(&name) else {
+                    return;
+                };
+                if device.vm.child.id() != pid || !device.vm.is_running() {
+                    return;
+                }
+                let message = match result {
+                    Ok(()) => format!("Android finished starting on “{name}”"),
+                    Err(wedroid_adb::AdbError::Timeout) => {
+                        format!(
+                            "ADB could not confirm Android startup on “{name}” within two minutes"
+                        )
+                    }
+                    Err(e) => format!("Could not check Android startup on “{name}”: {e}"),
+                };
+                self.toast(&sender, message);
+            }
         }
     }
 }
@@ -306,36 +450,33 @@ impl DevicesPage {
         else {
             return;
         };
-        if self.running.contains_key(&cfg.name) {
+        if self.running.contains_key(&cfg.name) || self.starting.contains(&cfg.name) {
             return;
         }
-        // Display GTK do QEMU é provisório até os bindings do libmks
-        // (Fase 0) permitirem embutir MksDisplay na janela.
-        match VmHandle::spawn(
-            &cfg,
-            DisplayMode::Gtk,
-            &default_runtime_dir(),
-            "qemu-system-x86_64",
-        ) {
-            Ok(handle) => {
-                self.running.insert(cfg.name.clone(), handle);
-                self.set_running_by_name(&cfg.name, true);
-                self.toast(sender, format!("\"{}\" iniciando…", cfg.name));
-
-                let input = sender.input_sender().clone();
-                let name = cfg.name.clone();
-                let port = cfg.adb_port;
-                relm4::spawn(async move {
-                    let adb = wedroid_adb::AdbClient::for_local_port(port);
-                    let result = adb
-                        .connect(Duration::from_secs(90))
-                        .await
-                        .map_err(|e| e.to_string());
-                    input.emit(DevicesPageMsg::AdbResult(name, result));
-                });
-            }
-            Err(e) => self.toast(sender, format!("Falha ao iniciar \"{}\": {e}", cfg.name)),
+        if !cfg.image.exists() {
+            self.toast(
+                sender,
+                format!("The disk for \"{}\" is unavailable", cfg.name),
+            );
+            return;
         }
+        let runtime_dir = default_runtime_dir();
+        self.starting.insert(cfg.name.clone());
+        let display = gtk::prelude::WidgetExt::display(&self.root_box);
+        let gl = display.backend().is_wayland() && display.dmabuf_formats().n_formats() > 0;
+        if !gl && cfg.gpu != GpuProfile::Software {
+            self.toast(
+                sender,
+                "Using 2D graphics because DMA-BUF is unavailable".into(),
+            );
+        } else {
+            self.toast(sender, format!("Starting \"{}\"…", cfg.name));
+        }
+        let input = sender.input_sender().clone();
+        relm4::spawn_blocking(move || {
+            let result = VmHandle::spawn(&cfg, DisplayMode::Dbus { gl }, &runtime_dir);
+            let _ = input.send(DevicesPageMsg::VmStarted(Box::new(cfg), result));
+        });
     }
 
     fn stop(&mut self, index: DynamicIndex, sender: &ComponentSender<Self>) {
@@ -346,16 +487,23 @@ impl DevicesPage {
         else {
             return;
         };
-        let Some(mut handle) = self.running.remove(&name) else {
+        let Some(mut device) = self.running.remove(&name) else {
             self.set_running_by_name(&name, false);
             return;
         };
+        device.boot_check.abort();
         let input = sender.input_sender().clone();
         relm4::spawn(async move {
-            let _ = handle.shutdown().await;
-            // Tempo para o Android desligar; depois força.
-            tokio::time::sleep(Duration::from_secs(10)).await;
-            handle.kill();
+            let stopped = tokio::time::timeout(Duration::from_secs(10), async {
+                let _ = device.vm.shutdown().await;
+                while device.vm.is_running() {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            })
+            .await;
+            if stopped.is_err() {
+                device.vm.kill();
+            }
             input.emit(DevicesPageMsg::VmStopped(name));
         });
     }

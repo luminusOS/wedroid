@@ -1,12 +1,14 @@
+use std::path::PathBuf;
+
 use relm4::adw::prelude::*;
 use relm4::prelude::*;
 use relm4::{adw, gtk};
-use wedroid_images::ImageEntry;
-use wedroid_vm::{DeviceConfig, GpuProfile};
+use wedroid_images::{Arch, ImageEntry, ImportedPackage};
+use wedroid_vm::{BootProfile, DeviceConfig, GpuProfile};
 
-const RESOLUTIONS: [(u32, u32); 3] = [(1280, 720), (1920, 1080), (2560, 1440)];
+const RESOLUTIONS: [(u32, u32); 4] = [(1280, 720), (1920, 1080), (1920, 1440), (2560, 1440)];
 
-/// Diálogo "Novo dispositivo" (ver mockup 02-novo-dispositivo.svg).
+/// "New device" dialog (see mockup 02-new-device.svg).
 pub struct NewDeviceDialog {
     catalog: Vec<ImageEntry>,
     dialog: adw::Dialog,
@@ -16,18 +18,27 @@ pub struct NewDeviceDialog {
     ram_adj: gtk::Adjustment,
     gpu_row: adw::ComboRow,
     res_row: adw::ComboRow,
-    arm_row: adw::SwitchRow,
+    package: Option<PathBuf>,
+    importing: bool,
+    error: String,
 }
 
 #[derive(Debug)]
 pub enum NewDeviceDialogMsg {
+    ChoosePackage,
+    Folder(Result<PathBuf, String>),
+    Imported(Box<DeviceConfig>, Result<ImportedPackage, String>),
     OptimizeForGaming,
     Create,
 }
 
 #[derive(Debug)]
 pub enum NewDeviceDialogOutput {
-    Created(DeviceConfig),
+    Created(
+        Box<DeviceConfig>,
+        Option<Box<ImageEntry>>,
+        Option<ImportedPackage>,
+    ),
 }
 
 #[relm4::component(pub)]
@@ -38,14 +49,18 @@ impl SimpleComponent for NewDeviceDialog {
 
     view! {
         adw::Dialog {
-            set_title: "Novo dispositivo",
+            set_title: "New Device",
             set_content_width: 520,
+            #[watch]
+            set_can_close: !model.importing,
 
             #[wrap(Some)]
             set_child = &adw::ToolbarView {
                 add_top_bar = &adw::HeaderBar {
                     pack_end = &gtk::Button {
-                        set_label: "Criar",
+                        set_label: "Create",
+                        #[watch]
+                        set_sensitive: !model.importing && (model.package.is_some() || !model.catalog.is_empty()),
                         add_css_class: "suggested-action",
                         connect_clicked => NewDeviceDialogMsg::Create,
                     },
@@ -54,58 +69,86 @@ impl SimpleComponent for NewDeviceDialog {
                 #[wrap(Some)]
                 set_content = &adw::PreferencesPage {
                     add = &adw::PreferencesGroup {
-                        set_title: "Identidade",
+                        set_title: "Identity",
+                        #[watch]
+                        set_sensitive: !model.importing,
 
                         #[local_ref]
                         name_row -> adw::EntryRow {
-                            set_title: "Nome",
+                            set_title: "Name",
                         },
 
                         #[local_ref]
                         image_row -> adw::ComboRow {
-                            set_title: "Imagem do sistema",
-                            set_subtitle: "Catálogo com download verificado (sha256)",
+                            set_title: "System Image",
+                            set_subtitle: "QEMU/libmks-ready qcow2 from wedroid-images",
+                            #[watch]
+                            set_visible: model.package.is_none() && !model.catalog.is_empty(),
+                        },
+
+                        adw::ActionRow {
+                            #[watch]
+                            set_title: if model.package.is_some() { "x86_64 · KVM" } else { "QEMU Package" },
+                            #[watch]
+                            set_subtitle: &model.package.as_ref().map_or_else(
+                                || "Choose an extracted x86_64 package for QEMU q35".to_owned(),
+                                |path| path.display().to_string(),
+                            ),
+                            set_use_markup: false,
+                            add_suffix = &gtk::Button {
+                                #[watch]
+                                set_label: if model.package.is_some() { "Clear" } else { "Choose Folder…" },
+                                set_valign: gtk::Align::Center,
+                                connect_clicked => NewDeviceDialogMsg::ChoosePackage,
+                            },
+                        },
+                        gtk::Label {
+                            #[watch]
+                            set_visible: model.importing || !model.error.is_empty(),
+                            #[watch]
+                            set_label: if model.importing { "Verifying and copying the package…" } else { &model.error },
+                            set_wrap: true,
+                            set_margin_top: 8,
                         },
                     },
 
                     add = &adw::PreferencesGroup {
                         set_title: "Hardware",
+                        #[watch]
+                        set_sensitive: !model.importing,
 
                         adw::SpinRow {
-                            set_title: "CPUs virtuais",
+                            set_title: "Virtual CPUs",
                             set_adjustment: Some(&model.cpu_adj),
                         },
 
                         adw::SpinRow {
-                            set_title: "Memória (MiB)",
+                            set_title: "Memory (MiB)",
                             set_adjustment: Some(&model.ram_adj),
                         },
 
                         #[local_ref]
                         gpu_row -> adw::ComboRow {
-                            set_title: "Perfil de GPU",
-                            set_subtitle: "Jogos usa gfxstream; Compatibilidade usa VirGL/Venus",
+                            set_title: "GPU Profile",
+                            set_subtitle: "Venus needs Vulkan drivers on the host and guest. Choose 2D if the display stays blank.",
                         },
 
                         #[local_ref]
                         res_row -> adw::ComboRow {
-                            set_title: "Resolução",
+                            set_title: "Resolution",
                         },
 
-                        #[local_ref]
-                        arm_row -> adw::SwitchRow {
-                            set_title: "Tradução ARM",
-                            set_subtitle: "libndk/libhoudini para apps somente-ARM",
-                        },
                     },
 
                     add = &adw::PreferencesGroup {
+                        #[watch]
+                        set_sensitive: !model.importing,
                         gtk::Button {
-                            set_label: "Otimizar para jogos",
+                            set_label: "Optimize for Gaming",
                             set_halign: gtk::Align::Center,
                             add_css_class: "pill",
                             set_tooltip_text: Some(
-                                "Mais CPU/RAM e GPU gfxstream — preset recomendado para jogos 3D",
+                                "Use VirGL and Venus with at least 4 virtual CPUs and 6 GiB of memory",
                             ),
                             connect_clicked => NewDeviceDialogMsg::OptimizeForGaming,
                         },
@@ -120,7 +163,8 @@ impl SimpleComponent for NewDeviceDialog {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let catalog = wedroid_images::builtin_catalog().unwrap_or_default();
+        let mut catalog = wedroid_images::builtin_catalog().unwrap_or_default();
+        catalog.retain(|entry| entry.arch == Arch::X86_64);
 
         let image_names: Vec<&str> = catalog.iter().map(|e| e.name.as_str()).collect();
         let image_row = adw::ComboRow::new();
@@ -128,8 +172,10 @@ impl SimpleComponent for NewDeviceDialog {
 
         let gpu_row = adw::ComboRow::new();
         gpu_row.set_model(Some(&gtk::StringList::new(&[
-            "Compatibilidade (VirGL/Venus)",
-            "Jogos (gfxstream)",
+            "Compatibility (VirGL)",
+            "VirGL + Venus (Vulkan)",
+            "2D (Software)",
+            "gfxstream (Rutabaga)",
         ])));
 
         let res_labels: Vec<String> = RESOLUTIONS
@@ -149,14 +195,15 @@ impl SimpleComponent for NewDeviceDialog {
             ram_adj: gtk::Adjustment::new(4096.0, 1024.0, 65536.0, 512.0, 1024.0, 0.0),
             gpu_row,
             res_row,
-            arm_row: adw::SwitchRow::new(),
+            package: None,
+            importing: false,
+            error: String::new(),
         };
 
         let name_row = model.name_row.clone();
         let image_row = model.image_row.clone();
         let gpu_row = model.gpu_row.clone();
         let res_row = model.res_row.clone();
-        let arm_row = model.arm_row.clone();
         let widgets = view_output!();
 
         ComponentParts { model, widgets }
@@ -164,8 +211,62 @@ impl SimpleComponent for NewDeviceDialog {
 
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>) {
         match msg {
+            NewDeviceDialogMsg::ChoosePackage => {
+                self.error.clear();
+                if self.package.take().is_some() {
+                    return;
+                }
+                let parent = self.dialog.root().and_downcast::<gtk::Window>();
+                let chooser = gtk::FileDialog::builder()
+                    .title("Choose QEMU Package Folder")
+                    .build();
+                let input = sender.input_sender().clone();
+                relm4::spawn_local(async move {
+                    let Ok(folder) = chooser.select_folder_future(parent.as_ref()).await else {
+                        return;
+                    };
+                    let Some(path) = folder.path() else {
+                        input.emit(NewDeviceDialogMsg::Folder(Err(
+                            "Choose a local folder".into()
+                        )));
+                        return;
+                    };
+                    relm4::spawn_blocking(move || {
+                        let result = wedroid_images::package_arch(&path)
+                            .map(|_| path)
+                            .map_err(|e| e.to_string());
+                        input.emit(NewDeviceDialogMsg::Folder(result));
+                    });
+                });
+            }
+            NewDeviceDialogMsg::Folder(Ok(package)) => {
+                if self.name_row.text().trim().is_empty() {
+                    self.name_row.set_text("Android x86_64");
+                }
+                self.package = Some(package);
+            }
+            NewDeviceDialogMsg::Folder(Err(error)) => self.error = error,
+            NewDeviceDialogMsg::Imported(mut cfg, result) => {
+                self.importing = false;
+                match result {
+                    Ok(package) => {
+                        cfg.image = package.disk();
+                        cfg.boot = BootProfile::X86_64 {
+                            cmdline: package.cmdline.clone(),
+                            nvme: package.nvme,
+                        };
+                        self.package = None;
+                        self.name_row.set_text("");
+                        let _ =
+                            sender.output(NewDeviceDialogOutput::Created(cfg, None, Some(package)));
+                        self.dialog.close();
+                    }
+                    Err(error) => self.error = error,
+                }
+            }
             NewDeviceDialogMsg::OptimizeForGaming => {
                 let mut preset = DeviceConfig::new("", "");
+                preset.cpus = self.cpu_adj.value() as u32;
                 preset.ram_mib = self.ram_adj.value() as u32;
                 preset.optimize_for_gaming();
                 self.cpu_adj.set_value(preset.cpus as f64);
@@ -177,36 +278,63 @@ impl SimpleComponent for NewDeviceDialog {
                     let text = self.name_row.text();
                     let trimmed = text.trim().to_string();
                     if trimmed.is_empty() {
-                        "Dispositivo Android".into()
+                        "Android Device".into()
                     } else {
                         trimmed
                     }
                 };
-                let image_entry = self.catalog.get(self.image_row.selected() as usize);
-                let image_path = dirs::data_dir()
+                let entry = self
+                    .catalog
+                    .get(self.image_row.selected() as usize)
+                    .cloned();
+                let data_dir = dirs::data_dir()
                     .unwrap_or_else(std::env::temp_dir)
-                    .join("wedroid")
-                    .join("images")
-                    .join(format!(
-                        "{}.qcow2",
-                        image_entry.map(|e| e.id.as_str()).unwrap_or("android")
-                    ));
+                    .join("wedroid");
 
-                let mut cfg = DeviceConfig::new(name, image_path);
+                let mut cfg = DeviceConfig::new(name, "");
+                if cfg.slug().is_empty()
+                    || data_dir
+                        .join("devices")
+                        .join(format!("{}.json", cfg.slug()))
+                        .exists()
+                {
+                    self.error = "Choose a unique device name containing letters or numbers".into();
+                    return;
+                }
+                if let Some(entry) = &entry {
+                    cfg.image = data_dir.join("images").join(entry.file_name());
+                }
+                match self.gpu_row.selected() {
+                    1 => cfg.optimize_for_gaming(),
+                    2 => cfg.gpu = GpuProfile::Software,
+                    3 => cfg.gpu = GpuProfile::Gaming,
+                    _ => cfg.gpu = GpuProfile::Compatibility,
+                }
                 cfg.cpus = self.cpu_adj.value() as u32;
                 cfg.ram_mib = self.ram_adj.value() as u32;
-                cfg.gpu = if self.gpu_row.selected() == 1 {
-                    GpuProfile::Gaming
-                } else {
-                    GpuProfile::Compatibility
-                };
                 cfg.resolution = RESOLUTIONS
                     .get(self.res_row.selected() as usize)
                     .copied()
                     .unwrap_or((1280, 720));
-                cfg.arm_translation = self.arm_row.is_active();
+                if let Some(folder) = self.package.clone() {
+                    self.importing = true;
+                    self.error.clear();
+                    let input = sender.input_sender().clone();
+                    relm4::spawn_blocking(move || {
+                        let result =
+                            wedroid_images::import_package(&folder, &data_dir.join("disks"))
+                                .map_err(|e| e.to_string());
+                        input.emit(NewDeviceDialogMsg::Imported(Box::new(cfg), result));
+                    });
+                    return;
+                }
+                cfg.arm_translation = entry.as_ref().is_some_and(|e| e.arm_translation.is_some());
 
-                let _ = sender.output(NewDeviceDialogOutput::Created(cfg));
+                let _ = sender.output(NewDeviceDialogOutput::Created(
+                    Box::new(cfg),
+                    entry.map(Box::new),
+                    None,
+                ));
                 self.dialog.close();
             }
         }

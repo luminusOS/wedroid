@@ -1,20 +1,21 @@
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use crate::device::{DeviceConfig, GpuProfile};
+use crate::device::{BootProfile, DeviceConfig, GpuProfile};
 use crate::VmError;
 
-/// Diretório de sockets/estado efêmero (XDG_RUNTIME_DIR/wedroid).
+/// Directory for sockets/ephemeral state (XDG_RUNTIME_DIR/wedroid).
 pub fn default_runtime_dir() -> PathBuf {
     dirs::runtime_dir()
         .unwrap_or_else(std::env::temp_dir)
         .join("wedroid")
 }
 
-/// `true` se /dev/kvm existe e é acessível para leitura/escrita.
+/// `true` if /dev/kvm exists and is readable/writable.
 pub fn kvm_available() -> bool {
     let path = Path::new("/dev/kvm");
-    path.exists()
+    cfg!(target_arch = "x86_64")
         && std::fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -22,20 +23,16 @@ pub fn kvm_available() -> bool {
             .is_ok()
 }
 
-/// Modo de exibição do QEMU.
+/// QEMU display mode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DisplayMode {
-    /// `-display dbus,p2p=on,addr=unix:path=...` — consumido pelo libmks
-    /// (caminho definitivo, zero-copy via DMA-BUF).
-    DbusP2p { socket: PathBuf },
-    /// Janela GTK do próprio QEMU — fallback provisório enquanto os
-    /// bindings do libmks não estão prontos (Fase 0).
-    Gtk,
-    /// Sem display (testes/headless).
+    /// libmks 0.1.5 looks up org.qemu on a message bus.
+    Dbus { gl: bool },
+    /// No display (tests/headless).
     None,
 }
 
-/// Monta a linha de comando completa do QEMU para um dispositivo.
+/// Builds the full QEMU command line for a device.
 pub fn build_args(cfg: &DeviceConfig, display: &DisplayMode, qmp_socket: &Path) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
     let push = |args: &mut Vec<String>, items: &[&str]| {
@@ -46,21 +43,64 @@ pub fn build_args(cfg: &DeviceConfig, display: &DisplayMode, qmp_socket: &Path) 
         &mut args,
         &["-enable-kvm", "-cpu", "host", "-machine", "q35"],
     );
+    if let BootProfile::X86_64 { cmdline, .. } = &cfg.boot {
+        let file = |name| cfg.image.with_file_name(name).display().to_string();
+        args.extend([
+            "-kernel".into(),
+            file("kernel"),
+            "-initrd".into(),
+            file("initrd"),
+        ]);
+        args.extend(["-append".into(), cmdline.clone()]);
+    }
     args.extend(["-smp".into(), cfg.cpus.to_string()]);
     args.extend(["-m".into(), format!("{}M", cfg.ram_mib)]);
 
+    let gpu = match display {
+        DisplayMode::Dbus { gl: false } => GpuProfile::Software,
+        _ => cfg.gpu,
+    };
     match display {
-        DisplayMode::DbusP2p { socket } => {
+        DisplayMode::Dbus { .. } => {
+            let node = std::env::var("WEDROID_RENDER_NODE").ok();
             args.extend([
                 "-display".into(),
-                format!("dbus,gl=on,p2p=on,addr=unix:path={}", socket.display()),
+                dbus_display(qmp_socket, gpu != GpuProfile::Software, node.as_deref()),
             ]);
         }
-        DisplayMode::Gtk => push(&mut args, &["-display", "gtk,gl=on"]),
         DisplayMode::None => push(&mut args, &["-display", "none"]),
     }
 
-    match cfg.gpu {
+    let disk = cfg.image.display().to_string().replace(',', ",,");
+    if let BootProfile::X86_64 { nvme, .. } = &cfg.boot {
+        // Android's boot device path must stay stable across graphics profiles.
+        args.extend([
+            "-drive".into(),
+            format!("file={disk},if=none,id=super_drive,format=qcow2"),
+        ]);
+        let controller = if *nvme {
+            "nvme,drive=super_drive,serial=wedroid0,addr=04.0"
+        } else {
+            "virtio-blk-pci,drive=super_drive,addr=04.0"
+        };
+        push(&mut args, &["-device", controller]);
+    }
+    match gpu {
+        GpuProfile::Software => push(&mut args, &["-device", "virtio-vga"]),
+        GpuProfile::Venus => {
+            let adapter = match cfg.boot {
+                BootProfile::Disk => "virtio-vga-gl",
+                BootProfile::X86_64 { .. } => "virtio-gpu-gl-pci",
+            };
+            let (width, height) = cfg.resolution;
+            args.extend([
+                "-device".into(),
+                format!(
+                    "{adapter},hostmem={}M,blob=on,venus=on,addr=01.0,xres={width},yres={height}",
+                    cfg.gpu_hostmem_mib
+                ),
+            ]);
+        }
         GpuProfile::Gaming => {
             args.extend([
                 "-device".into(),
@@ -94,86 +134,184 @@ pub fn build_args(cfg: &DeviceConfig, display: &DisplayMode, qmp_socket: &Path) 
     ]);
     push(&mut args, &["-device", "virtio-net-pci,netdev=n0"]);
 
-    args.extend([
-        "-drive".into(),
-        format!("file={},if=virtio,format=qcow2", cfg.image.display()),
-    ]);
+    if matches!(cfg.boot, BootProfile::Disk) {
+        args.extend([
+            "-drive".into(),
+            format!("file={disk},if=virtio,format=qcow2"),
+        ]);
+    }
 
     args.extend([
         "-qmp".into(),
-        format!("unix:{},server,nowait", qmp_socket.display()),
+        format!(
+            "unix:{},server=on,wait=off",
+            qmp_socket.display().to_string().replace(',', ",,")
+        ),
     ]);
 
     push(&mut args, &["-no-user-config", "-nodefaults"]);
     args
 }
 
-/// Processo QEMU em execução para um dispositivo.
+/// Creates an empty qcow2 disk via `qemu-img create`.
+pub fn create_disk_image(path: &Path, size_gib: u32) -> Result<(), VmError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let output = Command::new("qemu-img")
+        .args([
+            "create",
+            "-f",
+            "qcow2",
+            &path.display().to_string(),
+            &format!("{size_gib}G"),
+        ])
+        .output()?;
+    if !output.status.success() {
+        return Err(VmError::QemuImg(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn dbus_display(socket: &Path, gl: bool, render_node: Option<&str>) -> String {
+    let state = if gl { "on" } else { "off" };
+    let mut option = format!("dbus,gl={state},addr={}", display_address(socket));
+    if let Some(node) = render_node.filter(|node| gl && !node.is_empty()) {
+        option.push_str(",rendernode=");
+        option.push_str(&node.replace(',', ",,"));
+    }
+    option
+}
+
+pub fn display_address(qmp_socket: &Path) -> String {
+    let mut address = String::from("unix:path=");
+    for byte in qmp_socket
+        .with_extension("bus")
+        .as_os_str()
+        .as_encoded_bytes()
+    {
+        if byte.is_ascii_alphanumeric() || b"/_-.".contains(byte) {
+            address.push(*byte as char);
+        } else {
+            address.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    address
+}
+
+#[derive(Debug)]
+struct DisplayBus(Child);
+
+impl DisplayBus {
+    fn start(qmp_socket: &Path) -> Result<Self, VmError> {
+        let mut bus = Self(
+            Command::new("dbus-daemon")
+                .args(["--session", "--nofork", "--nopidfile", "--print-address=1"])
+                .arg(format!("--address={}", display_address(qmp_socket)))
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .spawn()
+                .map_err(|e| std::io::Error::new(e.kind(), format!("dbus-daemon: {e}")))?,
+        );
+        let stdout = bus.0.stdout.take().expect("piped bus address");
+        if BufReader::new(stdout).read_line(&mut String::new())? == 0 {
+            return Err(std::io::Error::other("failed to start private display bus").into());
+        }
+        Ok(bus)
+    }
+}
+
+impl Drop for DisplayBus {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// A running QEMU process for a device.
+#[derive(Debug)]
 pub struct VmHandle {
     pub child: Child,
     pub qmp_socket: PathBuf,
-    pub display_socket: Option<PathBuf>,
+    _bus: Option<DisplayBus>,
+    _sockets: tempfile::TempDir,
 }
 
 impl VmHandle {
-    /// Inicia o QEMU para `cfg`. Sockets ficam em `runtime_dir`.
+    /// Starts QEMU for `cfg`. Sockets live under `runtime_dir`.
     pub fn spawn(
         cfg: &DeviceConfig,
         display: DisplayMode,
         runtime_dir: &Path,
-        qemu_binary: &str,
     ) -> Result<Self, VmError> {
+        let qemu_binary = "qemu-system-x86_64";
+        if !cfg.image.is_file() {
+            return Err(VmError::MissingImage(cfg.image.clone()));
+        }
+        let files: &[&str] = match cfg.boot {
+            BootProfile::Disk => &[],
+            BootProfile::X86_64 { .. } => &["kernel", "initrd"],
+        };
+        for file in files {
+            let path = cfg.image.with_file_name(file);
+            if !path.is_file() {
+                return Err(VmError::MissingImage(path));
+            }
+        }
         if !kvm_available() {
             return Err(VmError::KvmUnavailable);
         }
-        if !cfg.image.exists() {
-            return Err(VmError::MissingImage(cfg.image.clone()));
-        }
         std::fs::create_dir_all(runtime_dir)?;
-        let qmp_socket = runtime_dir.join(format!("{}.qmp", cfg.slug()));
-        let _ = std::fs::remove_file(&qmp_socket);
-
-        let display_socket = match &display {
-            DisplayMode::DbusP2p { socket } => Some(socket.clone()),
-            _ => None,
+        let sockets = tempfile::Builder::new()
+            .prefix("vm-")
+            .tempdir_in(runtime_dir)?;
+        let qmp_socket = sockets.path().canonicalize()?.join("qemu.qmp");
+        let bus = match display {
+            DisplayMode::Dbus { .. } => Some(DisplayBus::start(&qmp_socket)?),
+            DisplayMode::None => None,
         };
+
         let args = build_args(cfg, &display, &qmp_socket);
-        tracing::info!(device = %cfg.name, "iniciando QEMU: {qemu_binary} {}", args.join(" "));
+        tracing::info!(device = %cfg.name, "starting {qemu_binary}");
 
         let child = Command::new(qemu_binary)
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::inherit())
+            .spawn()
+            .map_err(|e| std::io::Error::new(e.kind(), format!("{qemu_binary}: {e}")))?;
 
         Ok(Self {
             child,
             qmp_socket,
-            display_socket,
+            _bus: bus,
+            _sockets: sockets,
         })
     }
 
-    /// `true` enquanto o processo QEMU não terminou.
+    /// `true` while the QEMU process has not exited.
     pub fn is_running(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
     }
 
-    /// Desligamento gracioso via QMP; cai para SIGKILL se o QMP falhar.
+    /// Graceful shutdown via QMP; falls back to SIGKILL if QMP fails.
     pub async fn shutdown(&mut self) -> Result<(), VmError> {
         match crate::qmp::QmpClient::connect(&self.qmp_socket).await {
             Ok(mut qmp) => {
                 let _ = qmp.system_powerdown().await;
             }
             Err(e) => {
-                tracing::warn!("QMP indisponível ({e}); matando processo");
+                tracing::warn!("QMP unavailable ({e}); killing process");
                 let _ = self.child.kill();
             }
         }
         Ok(())
     }
 
-    /// Encerramento imediato (SIGKILL).
+    /// Immediate termination (SIGKILL).
     pub fn kill(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -182,12 +320,11 @@ impl VmHandle {
 
 impl Drop for VmHandle {
     fn drop(&mut self) {
-        // Não deixa QEMU órfão se o app sair com a VM ligada.
+        // Don't leave an orphan QEMU if the app exits with the VM on.
         if matches!(self.child.try_wait(), Ok(None)) {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
-        let _ = std::fs::remove_file(&self.qmp_socket);
     }
 }
 
@@ -205,6 +342,27 @@ mod tests {
 
     fn joined(args: &[String]) -> String {
         args.join(" ")
+    }
+
+    #[test]
+    fn render_node_only_applies_to_accelerated_dbus_displays() {
+        let socket = Path::new("/tmp/vm.qmp");
+        let node = Some("/dev/dri/renderD128");
+        assert_eq!(
+            dbus_display(socket, true, node),
+            "dbus,gl=on,addr=unix:path=/tmp/vm.bus,rendernode=/dev/dri/renderD128"
+        );
+        assert_eq!(
+            dbus_display(socket, false, node),
+            "dbus,gl=off,addr=unix:path=/tmp/vm.bus"
+        );
+        assert_eq!(
+            dbus_display(socket, true, None),
+            "dbus,gl=on,addr=unix:path=/tmp/vm.bus"
+        );
+        assert!(
+            dbus_display(socket, true, Some("/dev/dri/a,b")).ends_with("rendernode=/dev/dri/a,,b")
+        );
     }
 
     #[test]
@@ -227,16 +385,15 @@ mod tests {
     }
 
     #[test]
-    fn dbus_display_points_to_socket() {
+    fn display_uses_a_private_bus_without_peer_mode() {
         let args = build_args(
             &cfg(),
-            &DisplayMode::DbusP2p {
-                socket: "/run/wedroid/d.sock".into(),
-            },
+            &DisplayMode::Dbus { gl: true },
             Path::new("/run/q.qmp"),
         );
         let s = joined(&args);
-        assert!(s.contains("dbus,gl=on,p2p=on,addr=unix:path=/run/wedroid/d.sock"));
+        assert!(s.contains("dbus,gl=on,addr=unix:path=/run/q.bus"));
+        assert!(!s.contains("p2p=on"));
     }
 
     #[test]
@@ -255,8 +412,8 @@ mod tests {
     #[test]
     fn slug_is_filesystem_safe() {
         assert_eq!(cfg().slug(), "pixel-tab");
-        let c = DeviceConfig::new("Meu Jogo!! (teste)", "/x.qcow2");
-        assert_eq!(c.slug(), "meu-jogo-teste");
+        let c = DeviceConfig::new("My Game!! (test)", "/x.qcow2");
+        assert_eq!(c.slug(), "my-game-test");
     }
 
     #[test]
@@ -264,8 +421,8 @@ mod tests {
         let mut c = cfg();
         c.ram_mib = 2048;
         c.optimize_for_gaming();
-        assert_eq!(c.gpu, GpuProfile::Gaming);
-        assert!(c.ram_mib >= 8192);
-        assert!(c.cpus >= 4);
+        assert_eq!(c.gpu, GpuProfile::Venus);
+        assert_eq!(c.ram_mib, 6144);
+        assert_eq!(c.cpus, 6);
     }
 }
