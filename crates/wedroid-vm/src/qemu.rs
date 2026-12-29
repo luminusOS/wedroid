@@ -12,6 +12,31 @@ pub fn default_runtime_dir() -> PathBuf {
         .join("wedroid")
 }
 
+fn resolve_qemu_binary(override_path: Option<PathBuf>, data_dir: Option<&Path>) -> PathBuf {
+    if let Some(path) = override_path.filter(|path| !path.as_os_str().is_empty()) {
+        return path;
+    }
+    if let Some(data_dir) = data_dir {
+        let bundled = data_dir.join("wedroid/runtime/bin/qemu-system-x86_64");
+        if bundled.is_file() {
+            return bundled;
+        }
+    }
+    PathBuf::from("qemu-system-x86_64")
+}
+
+fn qemu_binary() -> PathBuf {
+    resolve_qemu_binary(
+        std::env::var_os("WEDROID_QEMU").map(PathBuf::from),
+        dirs::data_dir().as_deref(),
+    )
+}
+
+fn render_server() -> Option<PathBuf> {
+    let server = dirs::data_dir()?.join("wedroid/runtime/libexec/virgl_render_server");
+    server.is_file().then_some(server)
+}
+
 /// `true` if /dev/kvm exists and is readable/writable.
 pub fn kvm_available() -> bool {
     let path = Path::new("/dev/kvm");
@@ -246,7 +271,7 @@ impl VmHandle {
         display: DisplayMode,
         runtime_dir: &Path,
     ) -> Result<Self, VmError> {
-        let qemu_binary = "qemu-system-x86_64";
+        let qemu_binary = qemu_binary();
         if !cfg.image.is_file() {
             return Err(VmError::MissingImage(cfg.image.clone()));
         }
@@ -274,15 +299,22 @@ impl VmHandle {
         };
 
         let args = build_args(cfg, &display, &qmp_socket);
-        tracing::info!(device = %cfg.name, "starting {qemu_binary}");
+        tracing::info!(device = %cfg.name, "starting {}", qemu_binary.display());
 
-        let child = Command::new(qemu_binary)
+        let mut command = Command::new(&qemu_binary);
+        command
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .map_err(|e| std::io::Error::new(e.kind(), format!("{qemu_binary}: {e}")))?;
+            .stderr(Stdio::inherit());
+        if let Some(server) = render_server() {
+            if std::env::var_os("RENDER_SERVER_EXEC_PATH").is_none() {
+                command.env("RENDER_SERVER_EXEC_PATH", server);
+            }
+        }
+        let child = command.spawn().map_err(|e| {
+            std::io::Error::new(e.kind(), format!("{}: {e}", qemu_binary.display()))
+        })?;
 
         Ok(Self {
             child,
@@ -424,5 +456,23 @@ mod tests {
         assert_eq!(c.gpu, GpuProfile::Venus);
         assert_eq!(c.ram_mib, 6144);
         assert_eq!(c.cpus, 6);
+    }
+
+    #[test]
+    fn bundled_qemu_runtime_is_preferred_but_can_be_overridden() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path();
+        assert_eq!(
+            resolve_qemu_binary(None, Some(data)),
+            PathBuf::from("qemu-system-x86_64")
+        );
+        let bundled = data.join("wedroid/runtime/bin/qemu-system-x86_64");
+        std::fs::create_dir_all(bundled.parent().unwrap()).unwrap();
+        std::fs::write(&bundled, b"").unwrap();
+        assert_eq!(resolve_qemu_binary(None, Some(data)), bundled);
+        assert_eq!(
+            resolve_qemu_binary(Some(PathBuf::from("/opt/qemu")), Some(data)),
+            PathBuf::from("/opt/qemu")
+        );
     }
 }

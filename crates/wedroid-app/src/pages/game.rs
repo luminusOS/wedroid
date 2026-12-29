@@ -59,6 +59,7 @@ pub enum GamePageMsg {
         device: String,
         error: String,
     },
+    Disconnect,
 }
 
 impl std::fmt::Debug for GamePageMsg {
@@ -78,6 +79,7 @@ impl std::fmt::Debug for GamePageMsg {
                 .field("device", device)
                 .field("error", error)
                 .finish(),
+            Self::Disconnect => f.write_str("Disconnect"),
         }
     }
 }
@@ -115,7 +117,7 @@ impl SimpleComponent for GamePage {
     ) -> ComponentParts<Self> {
         let model = Self {
             display: mks::Display::new(),
-            status: "No running device".into(),
+            status: "No running image".into(),
             connection: None,
             session: None,
             screen: None,
@@ -172,6 +174,13 @@ impl SimpleComponent for GamePage {
             }
             GamePageMsg::Failed { device, error } => {
                 self.status = format!("Failed to connect {device} display: {error}");
+            }
+            GamePageMsg::Disconnect => {
+                self.display.set_screen(None);
+                self.screen = None;
+                self.session = None;
+                self.connection = None;
+                self.status = "No running image".into();
             }
         }
     }

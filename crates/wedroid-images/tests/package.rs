@@ -1,6 +1,8 @@
 use std::fs;
 use std::path::Path;
-use wedroid_images::{file_sha256, import_package, Arch};
+use wedroid_images::{
+    file_sha256, import_package, install_package_archive, package_info, verify_package_dir, Arch,
+};
 
 fn fixture(dir: &Path) {
     let mut kernel = [0u8; 1024];
@@ -45,6 +47,60 @@ fn imports_private_copies_for_native_packages() {
         fs::read(src.path().join("super_disk.qcow2")).unwrap(),
         b"guest changes"
     );
+}
+
+#[test]
+fn verifies_an_extracted_package_in_place() {
+    let src = tempfile::tempdir().unwrap();
+    fixture(src.path());
+    let info = verify_package_dir(src.path()).unwrap();
+    assert_eq!(info.cmdline, "console=tty0");
+    assert!(!info.nvme);
+    assert_eq!(package_info(src.path()).unwrap(), info);
+    fs::write(src.path().join("initrd"), "tampered").unwrap();
+    assert!(verify_package_dir(src.path()).is_err());
+}
+
+#[test]
+fn installs_a_verified_release_archive() {
+    let src = tempfile::tempdir().unwrap();
+    fixture(src.path());
+    let archive_dir = tempfile::tempdir().unwrap();
+    let archive = archive_dir.path().join("demo.tar.gz");
+    let encoder = flate2::write::GzEncoder::new(
+        fs::File::create(&archive).unwrap(),
+        flate2::Compression::fast(),
+    );
+    let mut builder = tar::Builder::new(encoder);
+    builder.append_dir_all("demo", src.path()).unwrap();
+    builder.into_inner().unwrap().finish().unwrap();
+
+    let dest = tempfile::tempdir().unwrap();
+    let info = install_package_archive(&archive, dest.path(), "demo").unwrap();
+    assert_eq!(info.dir, dest.path().join("demo"));
+    assert_eq!(info.cmdline, "console=tty0");
+    assert!(info.disk().is_file());
+    assert!(verify_package_dir(&info.dir).is_ok());
+
+    let bad_dir = tempfile::tempdir().unwrap();
+    let bad_archive = bad_dir.path().join("bad.tar.gz");
+    let encoder = flate2::write::GzEncoder::new(
+        fs::File::create(&bad_archive).unwrap(),
+        flate2::Compression::fast(),
+    );
+    let mut builder = tar::Builder::new(encoder);
+    builder.append_dir_all("demo", src.path()).unwrap();
+    let mut header = tar::Header::new_gnu();
+    header.set_size(4);
+    header.set_mode(0o644);
+    header.set_cksum();
+    builder
+        .append_data(&mut header, "demo/extra.txt", &b"evil"[..])
+        .unwrap();
+    builder.into_inner().unwrap().finish().unwrap();
+    let bad_dest = tempfile::tempdir().unwrap();
+    assert!(install_package_archive(&bad_archive, bad_dest.path(), "demo").is_err());
+    assert!(!bad_dest.path().join("demo").exists());
 }
 
 #[test]

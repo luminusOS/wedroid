@@ -1,5 +1,4 @@
 mod app;
-mod dialogs;
 mod pages;
 
 use relm4::RelmApp;

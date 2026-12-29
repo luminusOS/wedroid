@@ -2,17 +2,19 @@ use relm4::adw::prelude::*;
 use relm4::prelude::*;
 use relm4::{adw, gtk, Controller};
 
-use crate::pages::devices::{DevicesPage, DevicesPageOutput};
 use crate::pages::game::{GamePage, GamePageMsg};
-use crate::pages::library::{LibraryPage, LibraryPageOutput};
+use crate::pages::images::{ImagesPage, ImagesPageOutput};
+
+const CHOOSE_IMAGE: &str = "Choose an image";
 
 pub struct App {
-    devices: Controller<DevicesPage>,
+    images: Controller<ImagesPage>,
     game: Controller<GamePage>,
-    library: Controller<LibraryPage>,
     toaster: adw::ToastOverlay,
     stack: adw::ViewStack,
     kvm_ok: bool,
+    subtitle: String,
+    on_game: bool,
 }
 
 #[derive(Debug)]
@@ -22,6 +24,12 @@ pub enum AppMsg {
         device: String,
         qmp_socket: std::path::PathBuf,
     },
+    ShowGame {
+        device: String,
+        qmp_socket: std::path::PathBuf,
+    },
+    GameStopped,
+    ShowImages,
 }
 
 #[relm4::component(pub)]
@@ -33,27 +41,37 @@ impl SimpleComponent for App {
     view! {
         adw::ApplicationWindow {
             set_title: Some("WeDroid"),
-            set_default_size: (1024, 700),
+            set_default_size: (900, 640),
 
             #[local_ref]
             toaster -> adw::ToastOverlay {
                 adw::ToolbarView {
                     add_top_bar = &adw::HeaderBar {
-                        #[name = "switcher"]
-                        #[wrap(Some)]
-                        set_title_widget = &adw::ViewSwitcher {
-                            set_policy: adw::ViewSwitcherPolicy::Wide,
+                        pack_start = &gtk::Button {
+                            set_icon_name: "go-previous-symbolic",
+                            set_tooltip_text: Some("Back to images"),
+                            add_css_class: "flat",
+                            #[watch]
+                            set_visible: model.on_game,
+                            connect_clicked => AppMsg::ShowImages,
                         },
 
-                        pack_start = &gtk::Label {
-                            set_label: if model.kvm_ok { "KVM available" } else { "KVM unavailable" },
-                            set_tooltip_text: Some(if model.kvm_ok {
-                                "Hardware acceleration available (/dev/kvm)"
-                            } else {
-                                "WeDroid requires an x86_64 host with access to /dev/kvm"
-                            }),
-                            add_css_class: if model.kvm_ok { "success" } else { "error" },
+                        #[wrap(Some)]
+                        set_title_widget = &adw::WindowTitle {
+                            set_title: "WeDroid",
+                            #[watch]
+                            set_subtitle: &model.subtitle,
+                        },
+
+                        pack_end = &gtk::Label {
+                            set_label: "KVM unavailable",
+                            set_tooltip_text: Some(
+                                "WeDroid requires an x86_64 host with access to /dev/kvm",
+                            ),
+                            add_css_class: "error",
                             add_css_class: "heading",
+                            #[watch]
+                            set_visible: !model.kvm_ok,
                         },
                     },
 
@@ -68,50 +86,39 @@ impl SimpleComponent for App {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let devices = DevicesPage::builder()
-            .launch(())
-            .forward(sender.input_sender(), |out| match out {
-                DevicesPageOutput::Toast(text) => AppMsg::Toast(text),
-                DevicesPageOutput::GameStarted { device, qmp_socket } => {
-                    AppMsg::OpenGame { device, qmp_socket }
-                }
-            });
+        let images =
+            ImagesPage::builder()
+                .launch(())
+                .forward(sender.input_sender(), |out| match out {
+                    ImagesPageOutput::Toast(text) => AppMsg::Toast(text),
+                    ImagesPageOutput::OpenGame { device, qmp_socket } => {
+                        AppMsg::OpenGame { device, qmp_socket }
+                    }
+                    ImagesPageOutput::ShowGame { device, qmp_socket } => {
+                        AppMsg::ShowGame { device, qmp_socket }
+                    }
+                    ImagesPageOutput::GameStopped => AppMsg::GameStopped,
+                });
         let game = GamePage::builder().launch(()).detach();
-        let library = LibraryPage::builder()
-            .launch(())
-            .forward(sender.input_sender(), |out| match out {
-                LibraryPageOutput::Toast(text) => AppMsg::Toast(text),
-            });
 
         let model = App {
-            devices,
+            images,
             game,
-            library,
             toaster: adw::ToastOverlay::new(),
             stack: adw::ViewStack::new(),
             kvm_ok: wedroid_vm::kvm_available(),
+            subtitle: CHOOSE_IMAGE.into(),
+            on_game: false,
         };
         let toaster = model.toaster.clone();
         let widgets = view_output!();
-        model.stack.add_titled_with_icon(
-            model.library.widget(),
-            Some("library"),
-            "Library",
-            "applications-games-symbolic",
-        );
-        model.stack.add_titled_with_icon(
-            model.devices.widget(),
-            Some("devices"),
-            "Devices",
-            "computer-symbolic",
-        );
-        model.stack.add_titled_with_icon(
-            model.game.widget(),
-            Some("game"),
-            "Game",
-            "input-gaming-symbolic",
-        );
-        widgets.switcher.set_stack(Some(&model.stack));
+        model
+            .stack
+            .add_titled(model.images.widget(), Some("images"), "Images");
+        model
+            .stack
+            .add_titled(model.game.widget(), Some("game"), "Game");
+        model.stack.set_visible_child_name("images");
 
         ComponentParts { model, widgets }
     }
@@ -121,14 +128,20 @@ impl SimpleComponent for App {
             AppMsg::Toast(text) => {
                 self.toaster.add_toast(adw::Toast::new(&text));
             }
-            AppMsg::OpenGame { device, qmp_socket } => {
+            AppMsg::OpenGame { device, qmp_socket } | AppMsg::ShowGame { device, qmp_socket } => {
                 self.stack.set_visible_child_name("game");
-                self.toaster
-                    .add_toast(adw::Toast::new(&format!("Opening \"{device}\" in Game")));
+                self.on_game = true;
+                self.subtitle = device.clone();
                 self.game.emit(GamePageMsg::Connect {
                     device,
                     socket: qmp_socket,
                 });
+            }
+            AppMsg::ShowImages | AppMsg::GameStopped => {
+                self.stack.set_visible_child_name("images");
+                self.on_game = false;
+                self.subtitle = CHOOSE_IMAGE.into();
+                self.game.emit(GamePageMsg::Disconnect);
             }
         }
     }
