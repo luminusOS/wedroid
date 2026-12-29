@@ -1,0 +1,20 @@
+[options]
+work_mode = "sys"
+library = "Mks"
+version = "1"
+min_cfg_version = "0.1.5"
+target_path = "."
+girs_directories = ["/usr/share/gir-1.0"]
+single_version_file = true
+external_libraries = [
+    "GLib",
+    "GObject",
+    "Gio",
+    "Gdk",
+    "Gtk",
+]
+
+[crate_name_overrides]
+gdk = "gdk4"
+gsk = "gsk4"
+gtk = "gtk4"

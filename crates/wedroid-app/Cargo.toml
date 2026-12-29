@@ -1,6 +1,6 @@
 [package]
 name = "wedroid-app"
-description = "WeDroid — emulador Android nativo para GNOME"
+description = "WeDroid — native Android emulator for GNOME"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,7 +15,9 @@ wedroid-vm = { path = "../wedroid-vm" }
 wedroid-input = { path = "../wedroid-input" }
 wedroid-adb = { path = "../wedroid-adb" }
 wedroid-images = { path = "../wedroid-images" }
+mks = { path = "../mks" }
 relm4 = { version = "0.11", features = ["libadwaita", "gnome_46"] }
+gio = "0.22"
 dirs.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

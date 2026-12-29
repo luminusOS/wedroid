@@ -6,6 +6,8 @@ members = [
     "crates/wedroid-input",
     "crates/wedroid-adb",
     "crates/wedroid-images",
+    "crates/mks-sys",
+    "crates/mks",
 ]
 
 [workspace.package]

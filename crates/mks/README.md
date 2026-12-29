@@ -1,34 +1,37 @@
-# mks — bindings Rust do libmks (Fase 0, pendente)
+# mks / mks-sys — Rust bindings for libmks
 
-Este diretório receberá os crates `mks-sys` (FFI gerado) e `mks` (wrapper
-seguro) para o [libmks](https://gitlab.gnome.org/GNOME/libmks), que fornece o
-widget GTK4 `MksDisplay` e a injeção de entrada (`MksKeyboard`, `MksMouse`,
-`MksTouchable`) para QEMU iniciado com `-display dbus`.
+This directory contains the safe `mks` wrapper crate. The generated FFI crate
+lives next to it in `../mks-sys`.
 
-## Estado
+## Current State
 
-**Bloqueado neste host**: o libmks não está instalado (Fedora imutável /
-rpm-ostree, sem `libmks-devel` em camada). O app usa, por enquanto,
-`-display gtk` do próprio QEMU como fallback provisório
-(`wedroid_vm::qemu::DisplayMode::Gtk`).
+`mks-sys` is generated from `Mks-1.gir` and validates against `libmks-1`
+0.1.5 through `pkg-config` and ABI tests. The safe `mks` crate currently wraps
+the first objects WeDroid needs:
 
-## Como gerar (quando o libmks estiver disponível)
+- `Session` from a `gio::DBusConnection`;
+- `Screen` lookup from a session;
+- `Display` as a `gtk4::Widget` subclass;
+- `Touchable::send_event()` for synthetic multitouch input.
 
-1. Instalar libmks + arquivo GIR:
-   `rpm-ostree install libmks-devel` (reboot) **ou** compilar do fonte
-   (meson) num toolbox e apontar `PKG_CONFIG_PATH`/`GI_TYPELIB_PATH`.
-2. Instalar a ferramenta gir: `cargo install gir` (projeto gtk-rs).
-3. Gerar o `-sys`:
-   ```
-   gir -m sys -d /usr/share/gir-1.0 -o mks-sys  # consome Mks-1.gir
-   ```
-4. Gerar o wrapper seguro com um `Gir.toml` apontando para `Mks-1.gir`
-   (modo `normal`), como fazem todos os crates gtk-rs.
-5. Validar: exemplo mínimo embutindo `MksDisplay` numa janela GTK4 e
-   sintetizando toques via `MksTouchable.send_event()`.
+The app creates an `MksSession` from QEMU's D-Bus display socket and attaches
+the active screen to `MksDisplay` in the Relm4 game view.
 
-Plano B (documentado no plano §8): wrapper fino em C chamado por FFI manual.
+## Regenerating `mks-sys`
 
-Critério de aceite da Fase 0: boot do Bliss OS com `-display dbus,p2p=on`,
-tela renderizada via `MksDisplay` com DMA-BUF (zero-copy) e um tap sintético
-registrado no Android.
+The GIR files shipped by some distros can trip `gir` on transitive
+dependencies such as `freetype2-2.0.gir`. Use the gtk-rs GIR set and copy the
+host `Mks-1.gir` into it:
+
+```sh
+curl -L https://github.com/gtk-rs/gir-files/archive/refs/heads/master.tar.gz \
+  -o /tmp/wedroid-gir-files.tar.gz
+mkdir -p /tmp/wedroid-gir-files
+tar -xf /tmp/wedroid-gir-files.tar.gz -C /tmp/wedroid-gir-files --strip-components=1
+cp /usr/share/gir-1.0/Mks-1.gir /tmp/wedroid-gir-files/Mks-1.gir
+cd crates/mks-sys
+gir -c Gir.toml -d /tmp/wedroid-gir-files
+```
+
+After regenerating, keep `crates/mks-sys/Cargo.toml` on crates.io gtk-rs
+dependencies rather than the `git` dependencies emitted by `gir`.

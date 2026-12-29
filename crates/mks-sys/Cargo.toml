@@ -1,0 +1,45 @@
+[package]
+name = "mks-sys"
+description = "FFI bindings for libmks"
+build = "build.rs"
+
+[package.version]
+workspace = true
+
+[package.edition]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.authors]
+workspace = true
+
+[package.metadata.system-deps.libmks_1]
+name = "libmks-1"
+version = "0.1.5"
+
+[package.metadata.docs.rs]
+rustdoc-args = ["--generate-link-to-definition"]
+all-features = true
+
+[lib]
+name = "mks_sys"
+
+[dependencies]
+libc = "0.2"
+glib-sys = "0.22"
+gobject-sys = "0.22"
+gio-sys = "0.22"
+gdk4-sys = "0.11"
+gsk4-sys = "0.11"
+gtk4-sys = "0.11"
+
+[build-dependencies]
+system-deps = "7"
+
+[dev-dependencies]
+shell-words = "1.0.0"
+tempfile = "3"
+
+[features]

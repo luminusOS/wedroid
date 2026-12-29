@@ -1036,6 +1036,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "mks"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "glib",
+ "gtk4",
+ "mks-sys",
+]
+
+[[package]]
+name = "mks-sys"
+version = "0.1.0"
+dependencies = [
+ "gdk4-sys",
+ "gio-sys",
+ "glib-sys",
+ "gobject-sys",
+ "gsk4-sys",
+ "gtk4-sys",
+ "libc",
+ "shell-words",
+ "system-deps",
+ "tempfile",
+]
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1537,6 +1563,12 @@ checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
 dependencies = [
  "lazy_static",
 ]
+
+[[package]]
+name = "shell-words"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77"
 
 [[package]]
 name = "shlex"
@@ -2166,6 +2198,8 @@ name = "wedroid-app"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "gio",
+ "mks",
  "relm4",
  "tokio",
  "tracing",
