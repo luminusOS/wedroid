@@ -2155,6 +2155,7 @@ dependencies = [
 name = "wedroid-adb"
 version = "0.1.0"
 dependencies = [
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",

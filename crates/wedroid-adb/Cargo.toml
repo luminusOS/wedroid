@@ -1,6 +1,6 @@
 [package]
 name = "wedroid-adb"
-description = "Cliente ADB assíncrono: instalação de APKs, pacote em foco, shell"
+description = "Async ADB client: APK install, foreground package, shell"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,3 +10,6 @@ authors.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
