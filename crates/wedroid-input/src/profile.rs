@@ -2,11 +2,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::events::InputSource;
 
-/// Perfil de mapeamento por jogo, armazenado em JSON com coordenadas
-/// normalizadas (0–1) — ver `~/.local/share/wedroid/profiles/`.
+/// Per-game mapping profile, stored as JSON with normalized (0–1)
+/// coordinates — see `~/.local/share/wedroid/profiles/`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Profile {
-    /// Pacote Android ao qual o perfil se aplica (ex.: "com.example.jogo").
+    /// Android package this profile applies to (e.g. "com.example.game").
     pub package: String,
     pub name: String,
     pub bindings: Vec<Binding>,
@@ -22,8 +22,8 @@ impl Profile {
     }
 }
 
-/// Entrada física que dispara um vínculo. Aceita `"key": "space"`,
-/// `"button": "mouse1"` ou `"pad": "south"`.
+/// Physical input that fires a binding. Accepts `"key": "space"`,
+/// `"button": "mouse1"` or `"pad": "south"`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Trigger {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -47,10 +47,10 @@ impl Trigger {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum AimMode {
-    /// Dedo virtual ativo enquanto houver movimento (FPS clássico).
+    /// Virtual finger stays down while there is motion (classic FPS).
     #[default]
     Hold,
-    /// Alterna captura ao pressionar o gatilho do vínculo.
+    /// Toggles capture when the binding trigger is pressed.
     Toggle,
 }
 
@@ -102,11 +102,11 @@ fn default_hold_ms() -> u64 {
     40
 }
 
-/// Tipos de vínculo do mapeador (ver §4 do plano de desenvolvimento).
+/// Mapper binding types (see §4 of the development plan).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Binding {
-    /// Tecla/botão → tap mantido em (x, y).
+    /// Key/button → held tap at (x, y).
     Tap {
         #[serde(flatten)]
         trigger: Trigger,
@@ -114,28 +114,28 @@ pub enum Binding {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
-    /// Tecla segurada → taps repetidos em (x, y).
+    /// Held key → repeated taps at (x, y).
     Turbo {
         #[serde(flatten)]
         trigger: Trigger,
         pos: (f64, f64),
-        /// Taxa em taps por segundo.
+        /// Rate in taps per second.
         #[serde(default = "default_turbo_rate")]
         rate: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
-    /// WASD / analógico esquerdo → dedo arrastado num raio a partir do centro.
-    /// `keys` na ordem [cima, esquerda, baixo, direita].
+    /// WASD / left analog stick → finger dragged within a radius around the
+    /// center. `keys` in [up, left, down, right] order.
     Stick {
         keys: [String; 4],
         center: (f64, f64),
         radius: f64,
     },
-    /// Movimento do mouse / analógico direito → arrastes relativos com
-    /// recentragem automática (mira de FPS).
+    /// Mouse motion / right analog stick → relative drags with automatic
+    /// re-centering (FPS aim).
     Aim {
-        /// "mouse" ou "pad".
+        /// "mouse" or "pad".
         device: String,
         #[serde(default = "default_sensitivity")]
         sensitivity: f64,
@@ -146,7 +146,7 @@ pub enum Binding {
         #[serde(default = "default_aim_radius")]
         radius: f64,
     },
-    /// Tecla → swipe direcional pré-definido.
+    /// Key → predefined directional swipe.
     Swipe {
         #[serde(flatten)]
         trigger: Trigger,
@@ -159,14 +159,14 @@ pub enum Binding {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
-    /// Roda do mouse → gesto de pinça com dois slots.
+    /// Mouse wheel → pinch gesture using two slots.
     Zoom {
         #[serde(default = "default_center")]
         center: (f64, f64),
         #[serde(default = "default_zoom_span")]
         span: f64,
     },
-    /// Tecla → sequência de toques com tempos.
+    /// Key → timed sequence of touches.
     Macro {
         #[serde(flatten)]
         trigger: Trigger,
@@ -179,10 +179,10 @@ pub enum Binding {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MacroStep {
     pub pos: (f64, f64),
-    /// Espera desde o passo anterior, em milissegundos.
+    /// Wait since the previous step, in milliseconds.
     #[serde(default)]
     pub delay_ms: u64,
-    /// Duração do toque, em milissegundos.
+    /// Touch duration, in milliseconds.
     #[serde(default = "default_hold_ms")]
     pub hold_ms: u64,
 }
@@ -191,15 +191,15 @@ pub struct MacroStep {
 mod tests {
     use super::*;
 
-    /// Exemplo literal do plano de desenvolvimento (§4) — precisa parsear.
+    /// Literal example from the development plan (§4) — must parse.
     const PLAN_EXAMPLE: &str = r#"{
       "package": "com.example.arenanova",
-      "name": "FPS padrão",
+      "name": "Default FPS",
       "bindings": [
         { "type": "stick",  "keys": ["w","a","s","d"], "center": [0.18, 0.74], "radius": 0.16 },
         { "type": "aim",    "device": "mouse", "sensitivity": 1.4, "mode": "hold" },
-        { "type": "tap",    "key": "space", "pos": [0.86, 0.80], "label": "Pular" },
-        { "type": "tap",    "button": "mouse1", "pos": [0.91, 0.55], "label": "Atirar" }
+        { "type": "tap",    "key": "space", "pos": [0.86, 0.80], "label": "Jump" },
+        { "type": "tap",    "button": "mouse1", "pos": [0.91, 0.55], "label": "Fire" }
       ]
     }"#;
 
@@ -218,7 +218,7 @@ mod tests {
                 assert!((center.0 - 0.18).abs() < 1e-9);
                 assert!((radius - 0.16).abs() < 1e-9);
             }
-            other => panic!("esperava stick, veio {other:?}"),
+            other => panic!("expected stick, got {other:?}"),
         }
         match &p.bindings[1] {
             Binding::Aim {
@@ -227,13 +227,13 @@ mod tests {
                 assert!((sensitivity - 1.4).abs() < 1e-9);
                 assert_eq!(*mode, AimMode::Hold);
             }
-            other => panic!("esperava aim, veio {other:?}"),
+            other => panic!("expected aim, got {other:?}"),
         }
         match &p.bindings[3] {
             Binding::Tap { trigger, .. } => {
                 assert_eq!(trigger.button.as_deref(), Some("mouse1"));
             }
-            other => panic!("esperava tap, veio {other:?}"),
+            other => panic!("expected tap, got {other:?}"),
         }
     }
 

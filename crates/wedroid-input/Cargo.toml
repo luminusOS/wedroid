@@ -1,6 +1,6 @@
 [package]
 name = "wedroid-input"
-description = "Engine de mapeamento de controles: teclado/mouse/gamepad → toques multitoque"
+description = "Control-mapping engine: keyboard/mouse/gamepad → multitouch"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

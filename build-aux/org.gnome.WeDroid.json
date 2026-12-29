@@ -20,14 +20,14 @@
   "modules": [
     {
       "name": "qemu",
-      "comment": "QEMU próprio com virtio-gpu-rutabaga (gfxstream), estratégia GNOME Boxes. Fontes/flags entram na Fase 4.",
+      "comment": "Bundled QEMU with virtio-gpu-rutabaga (gfxstream), following the GNOME Boxes strategy. Sources and flags land in Phase 4.",
       "buildsystem": "simple",
       "build-commands": ["true"],
       "sources": []
     },
     {
       "name": "libmks",
-      "comment": "Widget de display D-Bus do QEMU com DMA-BUF. Adicionar tarball oficial na Fase 0/4.",
+      "comment": "QEMU D-Bus display widget with DMA-BUF. Add the official tarball during Phase 0/4.",
       "buildsystem": "meson",
       "sources": []
     },

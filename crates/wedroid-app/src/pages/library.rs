@@ -3,9 +3,9 @@ use relm4::gtk::{gdk, gio};
 use relm4::prelude::*;
 use relm4::{adw, gtk};
 
-/// Biblioteca de jogos. No MVP atual mostra o estado vazio e aceita
-/// arrastar-e-soltar de APKs (instalação real chega com o AdbWorker
-/// conectado a um dispositivo em execução).
+/// Game library. The current MVP shows the empty state and accepts
+/// drag-and-drop of APKs (real installation arrives once the AdbWorker
+/// is connected to a running device).
 pub struct LibraryPage;
 
 #[derive(Debug)]
@@ -27,10 +27,10 @@ impl SimpleComponent for LibraryPage {
     view! {
         adw::StatusPage {
             set_icon_name: Some("applications-games-symbolic"),
-            set_title: "Biblioteca vazia",
+            set_title: "Empty library",
             set_description: Some(
-                "Arraste um APK para esta janela para instalá-lo no \
-                 dispositivo padrão, ou crie um dispositivo na aba Dispositivos.",
+                "Drop an APK onto this window to install it on the \
+                 default device, or create a device in the Devices tab.",
             ),
         }
     }
@@ -63,7 +63,7 @@ impl SimpleComponent for LibraryPage {
         match msg {
             LibraryPageMsg::ApkDropped(path) => {
                 let _ = sender.output(LibraryPageOutput::Toast(format!(
-                    "Instalação de {path} requer um dispositivo em execução"
+                    "Installing {path} requires a running device"
                 )));
             }
         }

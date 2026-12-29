@@ -1,8 +1,8 @@
 <svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
-  <!-- WeDroid · ícone de aplicativo no estilo GNOME (grade 128 px)
-       Corpo verde (Android) + tela azul (GNOME), formas chapadas com
-       gradiente vertical sutil e borda inferior escura (extrusão),
-       como nos ícones modernos do GNOME. Paleta: developer.gnome.org/hig/reference/palette.html -->
+  <!-- WeDroid · GNOME-style app icon (128 px grid)
+       Green body (Android) + blue screen (GNOME), flat shapes with
+       a subtle vertical gradient and darker bottom edge (extrusion),
+       matching modern GNOME icons. Palette: developer.gnome.org/hig/reference/palette.html -->
   <defs>
     <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#57e389"/>
@@ -14,29 +14,28 @@
     </linearGradient>
   </defs>
 
-  <!-- antenas (aceno ao Android) -->
+  <!-- antennas (Android nod) -->
   <g stroke="#26a269" stroke-width="6" stroke-linecap="round">
     <line x1="47" y1="7" x2="53" y2="18"/>
     <line x1="81" y1="7" x2="75" y2="18"/>
   </g>
 
-  <!-- lateral inferior escura (extrusão de 5 px) -->
+  <!-- darker bottom side (5 px extrusion) -->
   <rect x="28" y="14" width="72" height="106" rx="16" fill="#26a269"/>
-  <!-- corpo do telefone -->
+  <!-- phone body -->
   <rect x="28" y="14" width="72" height="101" rx="16" fill="url(#body)"/>
 
-  <!-- alto-falante -->
+  <!-- speaker -->
   <rect x="56" y="20" width="16" height="4" rx="2" fill="#26a269"/>
 
-  <!-- tela -->
+  <!-- screen -->
   <rect x="36" y="30" width="56" height="76" rx="7" fill="url(#screen)"/>
 
-  <!-- direcional -->
-  <rect x="50" y="52" width="28" height="11" rx="5.5" fill="#ffffff"/>
-  <rect x="58.5" y="43.5" width="11" height="28" rx="5.5" fill="#ffffff"/>
-  <circle cx="64" cy="57.5" r="5.5" fill="#deddda"/>
-
-  <!-- botões de ação -->
-  <circle cx="53" cy="89" r="7" fill="#f6d32d"/>
-  <circle cx="75" cy="89" r="7" fill="#ff7800"/>
+  <!-- touch-control overlay -->
+  <rect x="43" y="70" width="42" height="23" rx="11.5" fill="#1c71d8" opacity="0.36"/>
+  <rect x="47" y="79" width="18" height="6" rx="3" fill="#ffffff"/>
+  <rect x="53" y="73" width="6" height="18" rx="3" fill="#ffffff"/>
+  <circle cx="56" cy="82" r="2.8" fill="#deddda"/>
+  <circle cx="75" cy="78" r="4.5" fill="#ffffff"/>
+  <circle cx="81" cy="86" r="4.5" fill="#ffffff"/>
 </svg>

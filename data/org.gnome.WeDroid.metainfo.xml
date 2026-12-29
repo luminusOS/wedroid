@@ -4,18 +4,18 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>WeDroid</name>
-  <summary>Emulador Android nativo para GNOME, focado em jogos</summary>
+  <summary>Native Android emulator for GNOME, focused on games</summary>
   <description>
     <p>
-      O WeDroid executa Android real sobre QEMU/KVM com gráficos
-      paravirtualizados, mapeamento de teclado/mouse/gamepad para toques
-      multitoque e uma interface GTK4/Libadwaita que segue o GNOME HIG.
+      WeDroid runs real Android systems on QEMU/KVM with paravirtualized
+      graphics, keyboard/mouse/gamepad mapping to multitouch input, and a
+      GTK4/Libadwaita interface that follows the GNOME HIG.
     </p>
     <ul>
-      <li>Aceleração de hardware via KVM e GPU virtual (gfxstream/VirGL)</li>
-      <li>Editor visual de perfis de controle por jogo</li>
-      <li>Instalação de APKs por arrastar-e-soltar</li>
-      <li>Áudio de baixa latência via PipeWire</li>
+      <li>Hardware acceleration through KVM and virtual GPUs (gfxstream/VirGL)</li>
+      <li>Visual per-game control profile editor</li>
+      <li>Drag-and-drop APK installation</li>
+      <li>Low-latency PipeWire audio</li>
     </ul>
   </description>
   <launchable type="desktop-id">org.gnome.WeDroid.desktop</launchable>
@@ -34,7 +34,7 @@
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="0.1.0" date="2026-06-11">
-      <description><p>Fundação inicial: dispositivos virtuais, QEMU/KVM, engine de mapeamento.</p></description>
+      <description><p>Initial foundation: virtual devices, QEMU/KVM, control-mapping engine.</p></description>
     </release>
   </releases>
 </component>

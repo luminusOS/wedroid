@@ -4,13 +4,13 @@ use std::time::Duration;
 use crate::events::{InputSource, PadAxis, PhysicalEvent, TouchEvent, TouchKind};
 use crate::profile::{Binding, Profile};
 
-/// Número de dedos virtuais simultâneos (limite do virtio-multitouch).
+/// Number of simultaneous virtual fingers (virtio-multitouch limit).
 const MAX_SLOTS: u32 = 10;
-/// Mira: dedo é levantado após esse tempo sem movimento.
+/// Aim: the finger is lifted after this long without motion.
 const AIM_IDLE: Duration = Duration::from_millis(150);
-/// Zona morta dos analógicos.
+/// Analog stick dead zone.
 const PAD_DEADZONE: f64 = 0.15;
-/// Velocidade da mira via analógico direito (fração da tela por segundo).
+/// Aim speed for the right analog stick (fraction of the screen per second).
 const PAD_AIM_SPEED: f64 = 0.6;
 
 #[derive(Default)]
@@ -33,7 +33,7 @@ impl SlotAllocator {
 }
 
 struct StickState {
-    /// [cima, esquerda, baixo, direita]
+    /// [up, left, down, right]
     pressed: [bool; 4],
     axis: (f64, f64),
     slot: Option<u32>,
@@ -53,24 +53,24 @@ struct TurboState {
     next_toggle: Duration,
 }
 
-/// Ação agendada para execução futura (swipes, macros, pinça).
+/// Action scheduled for future execution (swipes, macros, pinch).
 struct Scheduled {
     at: Duration,
     event: TouchEvent,
-    /// Libera o slot após emitir (usado no Up final de uma sequência).
+    /// Frees the slot after emitting (used by the final Up of a sequence).
     free_slot: bool,
 }
 
-/// Tradutor de eventos físicos em toques multitoque.
+/// Translates physical events into multitouch touches.
 ///
-/// O chamador alimenta [`InputMapper::handle`] com eventos e chama
-/// [`InputMapper::tick`] periodicamente (ex.: a cada frame) com um relógio
-/// monotônico; ambos retornam os toques a injetar, em ordem.
+/// The caller feeds [`InputMapper::handle`] with events and calls
+/// [`InputMapper::tick`] periodically (e.g. every frame) with a monotonic
+/// clock; both return the touches to inject, in order.
 pub struct InputMapper {
     profile: Profile,
     viewport: (f64, f64),
     slots: SlotAllocator,
-    /// binding idx → slot de tap simples ativo.
+    /// binding idx → slot of an active plain tap.
     taps: HashMap<usize, u32>,
     turbos: HashMap<usize, TurboState>,
     sticks: HashMap<usize, StickState>,
@@ -127,14 +127,14 @@ impl InputMapper {
         &self.profile
     }
 
-    /// Tamanho do display em pixels — usado para normalizar deltas do mouse.
+    /// Display size in pixels — used to normalize mouse deltas.
     pub fn set_viewport(&mut self, width: f64, height: f64) {
         if width > 0.0 && height > 0.0 {
             self.viewport = (width, height);
         }
     }
 
-    /// `true` se o evento seria consumido por algum vínculo do perfil.
+    /// `true` if the event would be consumed by any binding in the profile.
     pub fn consumes(&self, event: &PhysicalEvent) -> bool {
         match event {
             PhysicalEvent::Press(src) | PhysicalEvent::Release(src) => {
@@ -171,7 +171,7 @@ impl InputMapper {
         })
     }
 
-    /// Processa um evento físico, retornando os toques resultantes.
+    /// Processes a physical event, returning the resulting touches.
     pub fn handle(&mut self, event: &PhysicalEvent, now: Duration) -> Vec<TouchEvent> {
         let mut out = Vec::new();
         match event {
@@ -188,7 +188,7 @@ impl InputMapper {
         out
     }
 
-    /// Avança timers: turbo, recentragem/soltura da mira, sequências agendadas.
+    /// Advances timers: turbo, aim re-centering/release, scheduled sequences.
     pub fn tick(&mut self, now: Duration) -> Vec<TouchEvent> {
         let mut out = Vec::new();
         let dt = self
@@ -197,7 +197,7 @@ impl InputMapper {
             .unwrap_or(Duration::ZERO);
         self.last_tick = Some(now);
 
-        // Sequências agendadas (swipe, macro, pinça).
+        // Scheduled sequences (swipe, macro, pinch).
         self.scheduled.sort_by_key(|s| s.at);
         while self.scheduled.first().is_some_and(|s| s.at <= now) {
             let s = self.scheduled.remove(0);
@@ -207,7 +207,7 @@ impl InputMapper {
             }
         }
 
-        // Turbo: alterna down/up na taxa configurada.
+        // Turbo: alternates down/up at the configured rate.
         let mut turbo_rates: HashMap<usize, f64> = HashMap::new();
         for (&idx, _) in self.turbos.iter() {
             if let Some(Binding::Turbo { rate, .. }) = self.profile.bindings.get(idx) {
@@ -238,7 +238,7 @@ impl InputMapper {
             }
         }
 
-        // Mira: movimento contínuo via analógico + soltura por inatividade.
+        // Aim: continuous motion via analog stick + release on idle.
         let aim_params: Vec<(usize, f64, (f64, f64))> = self
             .aims
             .keys()
@@ -286,7 +286,7 @@ impl InputMapper {
         match self.profile.bindings[idx].clone() {
             Binding::Tap { pos, .. } => {
                 if self.taps.contains_key(&idx) {
-                    return; // repetição de tecla segurada
+                    return; // key auto-repeat while held
                 }
                 if let Some(slot) = self.slots.alloc() {
                     self.taps.insert(idx, slot);
@@ -414,7 +414,7 @@ impl InputMapper {
         }
     }
 
-    /// Recalcula o vetor do joystick virtual e emite Down/Motion/Up.
+    /// Recomputes the virtual stick vector and emits Down/Motion/Up.
     fn update_stick(
         slots: &mut SlotAllocator,
         st: &mut StickState,
@@ -422,7 +422,7 @@ impl InputMapper {
         radius: f64,
         out: &mut Vec<TouchEvent>,
     ) {
-        // Teclas: [cima, esquerda, baixo, direita]. Y de tela cresce p/ baixo.
+        // Keys: [up, left, down, right]. Screen Y grows downward.
         let kx = (st.pressed[3] as i8 - st.pressed[1] as i8) as f64;
         let ky = (st.pressed[2] as i8 - st.pressed[0] as i8) as f64;
         let (ax, ay) = st.axis;
@@ -516,7 +516,7 @@ impl InputMapper {
         let off = (next.0 - anchor.0, next.1 - anchor.1);
         let dist = (off.0 * off.0 + off.1 * off.1).sqrt();
         if dist >= radius {
-            // Recentragem: arrasta até a borda, solta e volta ao âncora.
+            // Re-centering: drag to the edge, release and return to anchor.
             let edge = (
                 anchor.0 + off.0 / dist * radius,
                 anchor.1 + off.1 / dist * radius,
@@ -544,8 +544,8 @@ impl InputMapper {
         let (Some(a), Some(b)) = (self.slots.alloc(), self.slots.alloc()) else {
             return;
         };
-        // Pinça diagonal: dois dedos partem próximos do centro e se afastam
-        // (zoom in, dy > 0) ou partem afastados e se aproximam (zoom out).
+        // Diagonal pinch: two fingers start near the center and spread apart
+        // (zoom in, dy > 0) or start apart and come together (zoom out).
         let dir = (
             std::f64::consts::FRAC_1_SQRT_2,
             std::f64::consts::FRAC_1_SQRT_2,
@@ -743,21 +743,21 @@ mod tests {
     fn stick_moves_and_normalizes_diagonal() {
         let mut m = InputMapper::new(fps_profile());
         let ev = m.handle(&PhysicalEvent::Press(key("w")), ms(0));
-        // Down no centro + Motion para cima.
+        // Down at center + Motion upward.
         assert_eq!(ev.len(), 2);
         assert_eq!(ev[0].kind, TouchKind::Down);
         assert!((ev[0].x - 0.2).abs() < 1e-9 && (ev[0].y - 0.7).abs() < 1e-9);
         assert_eq!(ev[1].kind, TouchKind::Motion);
-        assert!((ev[1].y - 0.6).abs() < 1e-9, "w = cima = y menor");
+        assert!((ev[1].y - 0.6).abs() < 1e-9, "w = up = smaller y");
 
-        // Diagonal w+d: vetor normalizado.
+        // Diagonal w+d: normalized vector.
         let ev = m.handle(&PhysicalEvent::Press(key("d")), ms(10));
         assert_eq!(ev.len(), 1);
         let inv = 1.0 / 2.0_f64.sqrt();
         assert!((ev[0].x - (0.2 + 0.1 * inv)).abs() < 1e-9);
         assert!((ev[0].y - (0.7 - 0.1 * inv)).abs() < 1e-9);
 
-        // Solta tudo: Up e slot liberado.
+        // Release everything: Up and slot freed.
         m.handle(&PhysicalEvent::Release(key("d")), ms(20));
         let ev = m.handle(&PhysicalEvent::Release(key("w")), ms(30));
         assert_eq!(ev.len(), 1);
@@ -768,29 +768,29 @@ mod tests {
     fn aim_recenters_at_radius_edge() {
         let mut m = InputMapper::new(fps_profile());
         m.set_viewport(1000.0, 1000.0);
-        // Primeiro movimento: Down no âncora + Motion.
+        // First motion: Down at anchor + Motion.
         let ev = m.handle(&PhysicalEvent::MouseMotion { dx: 50.0, dy: 0.0 }, ms(0));
         assert_eq!(ev[0].kind, TouchKind::Down);
         assert!((ev[0].x - 0.5).abs() < 1e-9);
         assert_eq!(ev[1].kind, TouchKind::Motion);
         assert!((ev[1].x - 0.55).abs() < 1e-9);
 
-        // Movimento gigante estoura o raio (0.2): Motion à borda, Up, Down no âncora.
+        // Huge motion overshoots the radius (0.2): Motion to edge, Up, Down at anchor.
         let ev = m.handle(&PhysicalEvent::MouseMotion { dx: 400.0, dy: 0.0 }, ms(10));
         let kinds: Vec<_> = ev.iter().map(|e| e.kind).collect();
         assert_eq!(
             kinds,
             vec![TouchKind::Motion, TouchKind::Up, TouchKind::Down]
         );
-        assert!((ev[0].x - 0.7).abs() < 1e-9, "borda do raio");
-        assert!((ev[2].x - 0.5).abs() < 1e-9, "recentrado");
+        assert!((ev[0].x - 0.7).abs() < 1e-9, "radius edge");
+        assert!((ev[2].x - 0.5).abs() < 1e-9, "re-centered");
     }
 
     #[test]
     fn aim_lifts_after_idle() {
         let mut m = InputMapper::new(fps_profile());
         m.handle(&PhysicalEvent::MouseMotion { dx: 10.0, dy: 0.0 }, ms(0));
-        assert!(m.tick(ms(50)).is_empty(), "ainda ativo");
+        assert!(m.tick(ms(50)).is_empty(), "still active");
         let ev = m.tick(ms(200));
         assert_eq!(ev.len(), 1);
         assert_eq!(ev[0].kind, TouchKind::Up);
@@ -802,12 +802,12 @@ mod tests {
         let ev = m.handle(&PhysicalEvent::Press(key("f")), ms(0));
         assert_eq!(ev.len(), 1);
         assert_eq!(ev[0].kind, TouchKind::Down);
-        // 10 Hz → meia-fase de 50 ms. Em 200 ms: toggles em 50/100/150/200.
+        // 10 Hz → 50 ms half-phase. Within 200 ms: toggles at 50/100/150/200.
         let ev = m.tick(ms(200));
         assert_eq!(ev.len(), 4);
         assert_eq!(ev[0].kind, TouchKind::Up);
         assert_eq!(ev[1].kind, TouchKind::Down);
-        // Soltar com dedo "down" emite Up final.
+        // Releasing while the finger is "down" emits a final Up.
         let ev = m.handle(&PhysicalEvent::Release(key("f")), ms(210));
         assert_eq!(ev.len(), 1);
         assert_eq!(ev[0].kind, TouchKind::Up);
@@ -874,7 +874,7 @@ mod tests {
             ms(0),
         );
         assert_eq!(ev.len(), 2);
-        assert!((ev[1].x - 0.3).abs() < 1e-9, "direita no raio máximo");
+        assert!((ev[1].x - 0.3).abs() < 1e-9, "right at full radius");
         let ev = m.handle(
             &PhysicalEvent::PadAxis {
                 axis: PadAxis::LeftX,

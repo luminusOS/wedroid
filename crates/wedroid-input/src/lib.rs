@@ -1,8 +1,8 @@
-//! Engine de mapeamento de controles do WeDroid.
+//! WeDroid control-mapping engine.
 //!
-//! Traduz eventos físicos (teclado, mouse, gamepad) em sequências de toque
-//! multitoque normalizadas (0–1), prontas para injeção via `MksTouchable`.
-//! Nenhuma dependência de GTK: todo o núcleo é testável de forma isolada.
+//! Translates physical events (keyboard, mouse, gamepad) into normalized
+//! (0–1) multitouch sequences ready to be injected through `MksTouchable`.
+//! No GTK dependency: the whole core is testable in isolation.
 
 pub mod events;
 pub mod mapper;

@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-/// Origem física de um vínculo: tecla, botão de mouse ou botão de gamepad.
+/// Physical source of a binding: key, mouse button or gamepad button.
 ///
-/// Teclas usam nomes minúsculos estáveis ("w", "space", "shift_l");
-/// botões de mouse usam "mouse1".."mouse5"; gamepad usa nomes do
-/// SDL gamecontrollerdb ("south", "east", "leftshoulder", ...).
+/// Keys use stable lowercase names ("w", "space", "shift_l");
+/// mouse buttons use "mouse1".."mouse5"; gamepads use SDL
+/// gamecontrollerdb names ("south", "east", "leftshoulder", ...).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum InputSource {
@@ -13,21 +13,21 @@ pub enum InputSource {
     PadButton(String),
 }
 
-/// Evento físico vindo dos controllers GTK / libmanette, já abstraído.
+/// Physical event coming from GTK controllers / libmanette, already abstracted.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PhysicalEvent {
     Press(InputSource),
     Release(InputSource),
-    /// Deltas de movimento do mouse em pixels (relative-pointer).
+    /// Mouse motion deltas in pixels (relative-pointer).
     MouseMotion {
         dx: f64,
         dy: f64,
     },
-    /// Rolagem vertical: positivo = afastar (zoom in).
+    /// Vertical scroll: positive = spread fingers (zoom in).
     Scroll {
         dy: f64,
     },
-    /// Eixo analógico de gamepad, valores em [-1, 1].
+    /// Gamepad analog axis, values in [-1, 1].
     PadAxis {
         axis: PadAxis,
         value: f64,
@@ -42,7 +42,7 @@ pub enum PadAxis {
     RightY,
 }
 
-/// Fase de um evento de toque sintetizado.
+/// Phase of a synthesized touch event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TouchKind {
     Down,
@@ -50,10 +50,10 @@ pub enum TouchKind {
     Up,
 }
 
-/// Toque sintetizado em coordenadas normalizadas (0–1).
+/// Synthesized touch in normalized (0–1) coordinates.
 ///
-/// `slot` identifica o dedo virtual — compatível com os slots
-/// multitoque do `MksTouchable`/virtio-multitouch (até 10).
+/// `slot` identifies the virtual finger — matches the multitouch
+/// slots of `MksTouchable`/virtio-multitouch (up to 10).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TouchEvent {
     pub slot: u32,
